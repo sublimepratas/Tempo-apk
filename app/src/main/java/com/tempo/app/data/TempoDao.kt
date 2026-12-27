@@ -17,6 +17,9 @@ interface TempoDao {
     @Query("SELECT * FROM focus_segments WHERE activityId = :activityId ORDER BY orderIndex")
     suspend fun getSegments(activityId: Long): List<FocusSegmentEntity>
 
+    @Query("DELETE FROM focus_segments WHERE activityId = :activityId")
+    suspend fun deleteSegments(activityId: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveSegments(segments: List<FocusSegmentEntity>)
 
