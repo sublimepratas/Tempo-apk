@@ -40,4 +40,7 @@ interface TempoDao {
 
     @Query("SELECT SUM(amountMl) FROM water_entries WHERE timestampEpochMillis >= :start AND timestampEpochMillis < :end")
     fun observeWaterTotal(start: Long, end: Long): Flow<Int?>
+
+    @Query("SELECT COALESCE(SUM(amountMl), 0) FROM water_entries WHERE timestampEpochMillis >= :start AND timestampEpochMillis < :end")
+    suspend fun getWaterTotal(start: Long, end: Long): Int
 }
