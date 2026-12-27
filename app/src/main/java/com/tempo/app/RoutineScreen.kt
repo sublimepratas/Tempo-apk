@@ -1,6 +1,8 @@
 package com.tempo.app
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -98,6 +100,7 @@ fun RoutineScreen(dao: TempoDao) {
     if (showEditor) {
         ActivityEditorDialog(
             activity = editing,
+            dao = dao,
             onDismiss = { showEditor = false },
             onSave = { title, category, start, end, days, fixed, useFocus, sections, work, rest ->
                 scope.launch {
@@ -210,6 +213,7 @@ private fun ActivityCard(
 @Composable
 private fun ActivityEditorDialog(
     activity: ActivityEntity?,
+    dao: TempoDao,
     onDismiss: () -> Unit,
     onSave: (String, String, Int, Int, Set<Int>, Boolean, Boolean, Int, Int, Int) -> Unit
 ) {
@@ -227,6 +231,18 @@ private fun ActivityEditorDialog(
     var sectionsText by remember(activity?.id) { mutableStateOf("2") }
     var workText by remember(activity?.id) { mutableStateOf("20") }
     var restText by remember(activity?.id) { mutableStateOf("5") }
+    LaunchedEffect(activity?.id) {
+        if (activity != null && activity.useFocusSessions) {
+            val segments = dao.getSegments(activity.id)
+            val focusSegments = segments.filter { it.kind == "FOCUS" }
+            val breaks = segments.filter { it.kind == "BREAK" }
+            if (focusSegments.isNotEmpty()) {
+                sectionsText = focusSegments.size.toString()
+                workText = focusSegments.first().durationMinutes.toString()
+                restText = (breaks.firstOrNull()?.durationMinutes ?: 0).toString()
+            }
+        }
+    }
     var error by remember { mutableStateOf<String?>(null) }
 
     val start = parseTime(startText)
