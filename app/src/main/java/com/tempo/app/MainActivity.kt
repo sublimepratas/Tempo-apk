@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
             applicationContext,
             TempoDatabase::class.java,
             "tempo_database"
-        ).build().tempoDao()
+        ).addMigrations(TempoDatabase.MIGRATION_1_2).build().tempoDao()
         setContent {
             var paletteId by remember { mutableStateOf(prefs.getString("accent_palette", "lime") ?: "lime") }
             var customHex by remember { mutableStateOf(prefs.getString("custom_accent_hex", "FF4D8D") ?: "FF4D8D") }
@@ -114,6 +114,8 @@ private fun TempoHome(
             )
         } else if (selectedTab == "Rotina") {
             RoutineScreen(dao = dao)
+        } else if (selectedTab == "Foco") {
+            ExecutionScreen(dao = dao)
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
