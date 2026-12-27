@@ -12,7 +12,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         WaterEntryEntity::class,
         ActiveRunEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class TempoDatabase : RoomDatabase() {
@@ -32,6 +32,14 @@ abstract class TempoDatabase : RoomDatabase() {
                         status TEXT NOT NULL
                     )
                     """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE active_run ADD COLUMN currentSegmentIndex INTEGER NOT NULL DEFAULT 0"
                 )
             }
         }
