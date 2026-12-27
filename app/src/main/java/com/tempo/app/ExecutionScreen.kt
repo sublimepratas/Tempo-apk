@@ -127,7 +127,7 @@ fun ExecutionScreen(dao: TempoDao) {
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(formatDuration(remaining), color = colors.onBackground, fontSize = 38.sp)
-                    Text(if (run?.isRunning == true) "restantes" else "pausado", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                    Text(if (currentRun.isRunning) "restantes" else "pausado", color = colors.onSurfaceVariant, fontSize = 12.sp)
                 }
             }
             Text("${formatDuration(elapsed)} de ${formatDuration(totalMillis)}", color = colors.onSurfaceVariant, fontSize = 13.sp)
@@ -157,7 +157,7 @@ fun ExecutionScreen(dao: TempoDao) {
                     }
                 } else {
                     Button(onClick = {
-                        val current = run!!
+                        val current = currentRun
                         scope.launch {
                             dao.saveActiveRun(current.copy(
                                 startedAtEpochMillis = System.currentTimeMillis(),
