@@ -3,6 +3,9 @@ package com.tempo.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.room.Room
+import com.tempo.app.data.TempoDatabase
+import com.tempo.app.data.TempoDao
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +30,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = getSharedPreferences("tempo_preferences", MODE_PRIVATE)
+        val dao = Room.databaseBuilder(
+            applicationContext,
+            TempoDatabase::class.java,
+            "tempo_database"
+        ).build().tempoDao()
         setContent {
             var paletteId by remember { mutableStateOf(prefs.getString("accent_palette", "lime") ?: "lime") }
             var customHex by remember { mutableStateOf(prefs.getString("custom_accent_hex", "FF4D8D") ?: "FF4D8D") }
@@ -39,6 +47,7 @@ class MainActivity : ComponentActivity() {
             } else TempoPalettes.byId(paletteId)
             TempoTheme(palette) {
                 TempoHome(
+                    dao = dao,
                     palette = palette,
                     customHex = customHex,
                     onCustomColorChange = { value ->
@@ -61,6 +70,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun TempoHome(
+    dao: TempoDao,
     palette: TempoPalette,
     customHex: String,
     onCustomColorChange: (String) -> Unit,
@@ -102,6 +112,8 @@ private fun TempoHome(
                 onCustomColorChange = onCustomColorChange,
                 onBack = { showSettings = false }
             )
+        } else if (selectedTab == "Rotina") {
+            RoutineScreen(dao = dao)
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
