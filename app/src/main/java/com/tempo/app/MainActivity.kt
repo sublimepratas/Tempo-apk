@@ -34,7 +34,7 @@ class MainActivity : ComponentActivity() {
             applicationContext,
             TempoDatabase::class.java,
             "tempo_database"
-        ).addMigrations(TempoDatabase.MIGRATION_1_2).build().tempoDao()
+        ).addMigrations(TempoDatabase.MIGRATION_1_2, TempoDatabase.MIGRATION_2_3).build().tempoDao()
         setContent {
             var paletteId by remember { mutableStateOf(prefs.getString("accent_palette", "lime") ?: "lime") }
             var customHex by remember { mutableStateOf(prefs.getString("custom_accent_hex", "FF4D8D") ?: "FF4D8D") }
