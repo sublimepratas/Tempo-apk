@@ -116,6 +116,10 @@ private fun TempoHome(
             RoutineScreen(dao = dao)
         } else if (selectedTab == "Foco") {
             ExecutionScreen(dao = dao)
+        } else if (selectedTab == "Água") {
+            Box(Modifier.fillMaxSize().padding(padding)) {
+                WaterScreen(dao = dao)
+            }
         } else {
             LazyColumn(
                 modifier = Modifier.fillMaxSize().padding(padding),
