@@ -98,7 +98,7 @@ object TempoNotifications {
                 ))
                 .addTag("tempo_task_reminder")
                 .build()
-            manager.enqueueUniquePeriodicWork("tempo_task_\${activity.id}", ExistingPeriodicWorkPolicy.UPDATE, request)
+            manager.enqueueUniquePeriodicWork("tempo_task_" + activity.id, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
     }
 }
@@ -126,11 +126,11 @@ class WaterReminderWorker(context: Context, params: WorkerParameters) : Coroutin
                 TempoNotifications.show(applicationContext, TempoNotifications.WATER_CHANNEL, 7101, "Meta de hidratação concluída", "Você já alcançou sua meta de hoje. Parabéns pela constância!")
             } else {
                 val message = when (reason) {
-                    "Pele mais saudável" -> "Um momento de autocuidado: você já completou \${percent}% da sua meta. Faltam \${glasses} copos."
-                    "Melhorar meu desempenho nos treinos" -> "Hidratação também faz parte da rotina de treino. Faltam \${glasses} copos para sua meta."
-                    "Cuidar da saúde" -> "Você já chegou a \${percent}% da sua meta. Faça uma pausa e cuide de você."
-                    "Mais disposição" -> "Respire, faça uma pausa e beba água. Faltam \${glasses} copos para sua meta."
-                    else -> "Um copo de cada vez: faltam \${glasses} copos para completar sua meta de hoje."
+                    "Pele mais saudável" -> "Um momento de autocuidado: você já completou ${percent}% da sua meta. Faltam ${glasses} copos."
+                    "Melhorar meu desempenho nos treinos" -> "Hidratação também faz parte da rotina de treino. Faltam ${glasses} copos para sua meta."
+                    "Cuidar da saúde" -> "Você já chegou a ${percent}% da sua meta. Faça uma pausa e cuide de você."
+                    "Mais disposição" -> "Respire, faça uma pausa e beba água. Faltam ${glasses} copos para sua meta."
+                    else -> "Um copo de cada vez: faltam ${glasses} copos para completar sua meta de hoje."
                 }
                 TempoNotifications.show(applicationContext, TempoNotifications.WATER_CHANNEL, 7101, "Hora de se hidratar 💧", message)
             }
@@ -154,7 +154,7 @@ class TaskReminderWorker(context: Context, params: WorkerParameters) : Coroutine
             val start = inputData.getInt(KEY_START, 0)
             val time = "%02d:%02d".format(start / 60, start % 60)
             TempoNotifications.show(applicationContext, TempoNotifications.TASK_CHANNEL, (id % Int.MAX_VALUE).toInt(),
-                "Está na hora: \${title}", "Sua atividade de \${category} começa às \${time}. Prepare-se e siga no seu ritmo.")
+                "Está na hora: ${title}", "Sua atividade de ${category} começa às ${time}. Prepare-se e siga no seu ritmo.")
         }
         return Result.success()
     }
