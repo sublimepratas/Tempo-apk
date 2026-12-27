@@ -10,6 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Schedule
@@ -254,7 +255,7 @@ private fun ActivityEditorDialog(
     val computedEnd = if (start != null) start + total else null
     val valid = title.isNotBlank() && category.isNotBlank() && start != null &&
         (useFocus || (end != null && end > start)) && selectedDays.isNotEmpty() &&
-        (!useFocus || (sectionsText.toIntOrNull() in 1..12 && workText.toIntOrNull() in 1..180 && restText.toIntOrNull() in 0..60)) &&
+        (!useFocus || (sectionsText.toIntOrNull()?.let { it in 1..12 } == true && workText.toIntOrNull()?.let { it in 1..180 } == true && restText.toIntOrNull()?.let { it in 0..60 } == true)) &&
         computedEnd != null && computedEnd < 1440
 
     AlertDialog(
