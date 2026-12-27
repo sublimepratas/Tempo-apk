@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import com.tempo.app.data.ActivityEntity
 import com.tempo.app.data.FocusSegmentEntity
 import com.tempo.app.data.TempoDao
@@ -36,6 +37,10 @@ private val weekDays = listOf(
 fun RoutineScreen(dao: TempoDao) {
     val activities by dao.observeActivities().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    LaunchedEffect(activities) {
+        TempoNotifications.scheduleTasks(context, activities)
+    }
     var editing by remember { mutableStateOf<ActivityEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ActivityEntity?>(null) }
