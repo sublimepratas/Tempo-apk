@@ -116,6 +116,7 @@ fun WaterScreen(dao: TempoDao) {
                         Switch(checked = reminders, onCheckedChange = {
                             reminders = it
                             prefs.edit().putBoolean("reminders", it).apply()
+                            TempoNotifications.scheduleWater(context, it)
                         })
                     }
                 }
