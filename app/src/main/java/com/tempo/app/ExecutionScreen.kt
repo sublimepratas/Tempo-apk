@@ -8,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tempo.app.data.ActiveRunEntity
 import com.tempo.app.data.ActivityEntity
+import com.tempo.app.data.FocusSegmentEntity
 import com.tempo.app.data.TempoDao
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -27,34 +29,63 @@ fun ExecutionScreen(dao: TempoDao) {
     val run by dao.observeActiveRun().collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var segments by remember { mutableStateOf<List<FocusSegmentEntity>>(emptyList()) }
 
-    LaunchedEffect(run?.isRunning) {
-        while (run?.isRunning == true) {
+    val currentRun = run
+    val activity = activities.firstOrNull { it.id == currentRun?.activityId }
+
+    LaunchedEffect(activity?.id, activity?.useFocusSessions) {
+        segments = if (activity?.useFocusSessions == true) dao.getSegments(activity.id) else emptyList()
+    }
+
+    LaunchedEffect(currentRun?.isRunning, currentRun?.startedAtEpochMillis) {
+        while (currentRun?.isRunning == true) {
             now = System.currentTimeMillis()
             delay(1000)
         }
     }
 
-    val currentRun = run
-    val activity = activities.firstOrNull { it.id == currentRun?.activityId }
-    val elapsed = currentRun?.let {
+    val focusPlanReady = activity?.useFocusSessions != true || segments.isNotEmpty()
+    val hasFocusPlan = activity?.useFocusSessions == true && segments.isNotEmpty()
+    val safeSegmentIndex = currentRun?.currentSegmentIndex?.coerceIn(0, (segments.size - 1).coerceAtLeast(0)) ?: 0
+    val currentSegment = if (hasFocusPlan) segments.getOrNull(safeSegmentIndex) else null
+    val phaseDurationMillis = ((currentSegment?.durationMinutes ?: activity?.durationMinutes ?: 0) * 60_000L)
+    val phaseElapsed = currentRun?.let {
         it.elapsedBeforePauseMillis +
             if (it.isRunning) (now - it.startedAtEpochMillis).coerceAtLeast(0) else 0
     } ?: 0L
-    val totalMillis = (activity?.durationMinutes ?: 0) * 60_000L
-    val remaining = (totalMillis - elapsed).coerceAtLeast(0)
+    val phaseRemaining = (phaseDurationMillis - phaseElapsed).coerceAtLeast(0)
+    val planTotalMillis = if (hasFocusPlan) segments.sumOf { it.durationMinutes } * 60_000L
+        else (activity?.durationMinutes ?: 0) * 60_000L
+    val completedBeforePhase = if (hasFocusPlan) {
+        segments.take(safeSegmentIndex).sumOf { it.durationMinutes } * 60_000L
+    } else 0L
+    val overallElapsed = (completedBeforePhase + phaseElapsed).coerceAtMost(planTotalMillis)
     val colors = MaterialTheme.colorScheme
 
-    LaunchedEffect(currentRun?.id, currentRun?.status, currentRun?.isRunning, elapsed, totalMillis) {
-        val current = currentRun
-        if (current != null && current.status == "RUNNING" && current.isRunning &&
-            totalMillis > 0 && elapsed >= totalMillis
+    LaunchedEffect(
+        currentRun?.id, currentRun?.status, currentRun?.isRunning,
+        currentRun?.currentSegmentIndex, phaseElapsed, phaseDurationMillis,
+        hasFocusPlan, segments.size
+    ) {
+        val active = currentRun
+        if (active != null && active.status == "RUNNING" && active.isRunning &&
+            focusPlanReady && phaseDurationMillis > 0 && phaseElapsed >= phaseDurationMillis
         ) {
-            dao.saveActiveRun(current.copy(
-                elapsedBeforePauseMillis = totalMillis,
-                isRunning = false,
-                status = "COMPLETED"
-            ))
+            if (hasFocusPlan && active.currentSegmentIndex < segments.lastIndex) {
+                dao.saveActiveRun(active.copy(
+                    startedAtEpochMillis = System.currentTimeMillis(),
+                    elapsedBeforePauseMillis = 0,
+                    currentSegmentIndex = active.currentSegmentIndex + 1,
+                    isRunning = true
+                ))
+            } else {
+                dao.saveActiveRun(active.copy(
+                    elapsedBeforePauseMillis = phaseDurationMillis,
+                    isRunning = false,
+                    status = "COMPLETED"
+                ))
+            }
         }
     }
 
@@ -98,7 +129,8 @@ fun ExecutionScreen(dao: TempoDao) {
                                     startedAtEpochMillis = System.currentTimeMillis(),
                                     elapsedBeforePauseMillis = 0,
                                     isRunning = true,
-                                    status = "RUNNING"
+                                    status = "RUNNING",
+                                    currentSegmentIndex = 0
                                 )
                             )
                         }
@@ -106,60 +138,93 @@ fun ExecutionScreen(dao: TempoDao) {
                 }
             }
         }
+    } else if (!focusPlanReady) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
     } else {
         Column(
             modifier = Modifier.fillMaxSize().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(8.dp))
-            Text("SESSÃO EM ANDAMENTO", color = colors.primary, fontSize = 11.sp, letterSpacing = 1.5.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                if (currentSegment?.kind == "BREAK") "PAUSA" else "MOMENTO DE CONCENTRAÇÃO",
+                color = colors.primary, fontSize = 11.sp, letterSpacing = 1.5.sp
+            )
             Text(activity.title, color = colors.onBackground, fontSize = 25.sp)
-            Text(activity.category, color = colors.onSurfaceVariant, fontSize = 13.sp)
-            Spacer(Modifier.height(10.dp))
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(236.dp)) {
+            Text(
+                if (currentSegment?.kind == "BREAK") "Descanse um pouco. Você está indo bem."
+                else activity.category,
+                color = colors.onSurfaceVariant, fontSize = 13.sp
+            )
+            if (hasFocusPlan) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    segments.forEachIndexed { index, segment ->
+                        val active = index == safeSegmentIndex
+                        val passed = index < safeSegmentIndex
+                        Surface(
+                            color = when {
+                                active -> colors.primary
+                                passed -> colors.primary.copy(alpha = 0.35f)
+                                else -> colors.surfaceVariant
+                            },
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier.weight(segment.durationMinutes.toFloat().coerceAtLeast(1f)).height(6.dp)
+                        ) {}
+                    }
+                }
+                Text(
+                    "Etapa ${safeSegmentIndex + 1} de ${segments.size} • ${if (currentSegment?.kind == "BREAK") "Intervalo" else "Foco"}",
+                    color = colors.onSurfaceVariant, fontSize = 12.sp
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(226.dp)) {
                 CircularProgressIndicator(
-                    progress = { if (totalMillis > 0) (elapsed.toFloat() / totalMillis).coerceIn(0f, 1f) else 0f },
+                    progress = { if (phaseDurationMillis > 0) (phaseElapsed.toFloat() / phaseDurationMillis).coerceIn(0f, 1f) else 0f },
                     modifier = Modifier.fillMaxSize(),
                     strokeWidth = 10.dp,
                     color = colors.primary,
                     trackColor = colors.surfaceVariant
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(formatDuration(remaining), color = colors.onBackground, fontSize = 38.sp)
+                    Text(formatDuration(phaseRemaining), color = colors.onBackground, fontSize = 38.sp)
                     Text(if (currentRun.isRunning) "restantes" else "pausado", color = colors.onSurfaceVariant, fontSize = 12.sp)
                 }
             }
-            Text("${formatDuration(elapsed)} de ${formatDuration(totalMillis)}", color = colors.onSurfaceVariant, fontSize = 13.sp)
+            Text(
+                "${formatDuration(overallElapsed)} de ${formatDuration(planTotalMillis)} no total",
+                color = colors.onSurfaceVariant, fontSize = 12.sp
+            )
             LinearProgressIndicator(
-                progress = { if (totalMillis > 0) (elapsed.toFloat() / totalMillis).coerceIn(0f, 1f) else 0f },
+                progress = { if (planTotalMillis > 0) (overallElapsed.toFloat() / planTotalMillis).coerceIn(0f, 1f) else 0f },
                 modifier = Modifier.fillMaxWidth(),
                 color = colors.primary,
                 trackColor = colors.surfaceVariant
             )
-            Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (currentRun.isRunning) {
                     Button(onClick = {
-                        val current = currentRun
-                        val accumulated = current.elapsedBeforePauseMillis +
-                            (System.currentTimeMillis() - current.startedAtEpochMillis).coerceAtLeast(0)
+                        val active = currentRun
+                        val accumulated = active.elapsedBeforePauseMillis +
+                            (System.currentTimeMillis() - active.startedAtEpochMillis).coerceAtLeast(0)
                         scope.launch {
-                            dao.saveActiveRun(current.copy(
+                            dao.saveActiveRun(active.copy(
                                 elapsedBeforePauseMillis = accumulated,
                                 isRunning = false
                             ))
                         }
                     }) {
                         Icon(Icons.Rounded.Pause, null)
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(5.dp))
                         Text("Pausar")
                     }
                 } else {
                     Button(onClick = {
-                        val current = currentRun
                         scope.launch {
-                            dao.saveActiveRun(current.copy(
+                            dao.saveActiveRun(currentRun.copy(
                                 startedAtEpochMillis = System.currentTimeMillis(),
                                 isRunning = true,
                                 status = "RUNNING"
@@ -167,25 +232,41 @@ fun ExecutionScreen(dao: TempoDao) {
                         }
                     }) {
                         Icon(Icons.Rounded.PlayArrow, null)
-                        Spacer(Modifier.width(6.dp))
+                        Spacer(Modifier.width(5.dp))
                         Text("Continuar")
+                    }
+                }
+                if (hasFocusPlan && safeSegmentIndex < segments.lastIndex) {
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            dao.saveActiveRun(currentRun.copy(
+                                startedAtEpochMillis = System.currentTimeMillis(),
+                                elapsedBeforePauseMillis = 0,
+                                currentSegmentIndex = currentRun.currentSegmentIndex + 1,
+                                isRunning = true
+                            ))
+                        }
+                    }) {
+                        Icon(Icons.Rounded.SkipNext, null)
+                        Spacer(Modifier.width(5.dp))
+                        Text("Pular etapa")
                     }
                 }
                 OutlinedButton(onClick = {
                     scope.launch {
                         dao.saveActiveRun(currentRun.copy(
-                            elapsedBeforePauseMillis = elapsed.coerceAtMost(totalMillis),
+                            elapsedBeforePauseMillis = phaseDurationMillis,
                             isRunning = false,
                             status = "COMPLETED"
                         ))
                     }
                 }) {
                     Icon(Icons.Rounded.Stop, null)
-                    Spacer(Modifier.width(6.dp))
+                    Spacer(Modifier.width(5.dp))
                     Text("Concluir")
                 }
             }
-            Text("Seu progresso é salvo automaticamente neste aparelho.", color = colors.onSurfaceVariant, fontSize = 11.sp)
+            Text("O progresso é salvo automaticamente neste aparelho.", color = colors.onSurfaceVariant, fontSize = 11.sp)
         }
     }
 }
