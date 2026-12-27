@@ -111,7 +111,7 @@ fun WaterScreen(dao: TempoDao) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Lembretes de água", color = colors.onSurface)
-                            Text(if (reminders) "Ativados (intervalo configurável em breve)" else "Desativados", color = colors.onSurfaceVariant, fontSize = 11.sp)
+                            Text(if (reminders) "Ativados • lembrete a cada 2 horas" else "Desativados", color = colors.onSurfaceVariant, fontSize = 11.sp)
                         }
                         Switch(checked = reminders, onCheckedChange = {
                             reminders = it
