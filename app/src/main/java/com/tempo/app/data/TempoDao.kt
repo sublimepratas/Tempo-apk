@@ -26,6 +26,18 @@ interface TempoDao {
     @Insert
     suspend fun addWaterEntry(entry: WaterEntryEntity)
 
+    @Query("SELECT * FROM active_run WHERE id = 1")
+    fun observeActiveRun(): Flow<ActiveRunEntity?>
+
+    @Query("SELECT * FROM active_run WHERE id = 1")
+    suspend fun getActiveRun(): ActiveRunEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveActiveRun(run: ActiveRunEntity)
+
+    @Query("DELETE FROM active_run WHERE id = 1")
+    suspend fun clearActiveRun()
+
     @Query("SELECT SUM(amountMl) FROM water_entries WHERE timestampEpochMillis >= :start AND timestampEpochMillis < :end")
     fun observeWaterTotal(start: Long, end: Long): Flow<Int?>
 }
