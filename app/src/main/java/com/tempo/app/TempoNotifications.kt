@@ -1,0 +1,169 @@
+package com.tempo.app
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
+import androidx.work.*
+import com.tempo.app.data.TempoDatabase
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.Calendar
+import java.util.concurrent.TimeUnit
+
+object TempoNotifications {
+    const val TASK_CHANNEL = "tempo_tasks"
+    const val WATER_CHANNEL = "tempo_water_reminders"
+
+    fun createChannels(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(NotificationChannel(TASK_CHANNEL, "Lembretes da rotina", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Avisos antes das atividades cadastradas"
+            })
+            manager.createNotificationChannel(NotificationChannel(WATER_CHANNEL, "Lembretes de hidratação", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = "Lembretes gentis para fazer uma pausa e beber água"
+            })
+        }
+    }
+
+    fun canNotify(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
+    fun show(context: Context, channel: String, id: Int, title: String, message: String) {
+        if (!canNotify(context)) return
+        createChannels(context)
+        val notification = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(title)
+            .setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setAutoCancel(true)
+            .build()
+        NotificationManagerCompat.from(context).notify(id, notification)
+    }
+
+    fun scheduleWater(context: Context, enabled: Boolean) {
+        val manager = WorkManager.getInstance(context)
+        val name = "tempo_water_periodic"
+        if (!enabled) {
+            manager.cancelUniqueWork(name)
+            return
+        }
+        val request = PeriodicWorkRequestBuilder<WaterReminderWorker>(2, TimeUnit.HOURS)
+            .setInitialDelay(2, TimeUnit.HOURS)
+            .build()
+        manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.UPDATE, request)
+    }
+
+    fun scheduleTasks(context: Context, activities: List<com.tempo.app.data.ActivityEntity>) {
+        val manager = WorkManager.getInstance(context)
+        manager.cancelAllWorkByTag("tempo_task_reminder")
+        val now = LocalDateTime.now()
+        activities.forEach { activity ->
+            val days = activity.daysOfWeek.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+            if (days.isEmpty()) return@forEach
+            var next = now.toLocalDate().atTime(LocalTime.MIDNIGHT)
+            var found = false
+            for (offset in 0..7) {
+                val candidateDate = now.toLocalDate().plusDays(offset.toLong())
+                val candidate = candidateDate.atTime(activity.startMinuteOfDay / 60, activity.startMinuteOfDay % 60)
+                if (candidateDate.dayOfWeek.value in days && candidate.isAfter(now.plusMinutes(1))) {
+                    next = candidate
+                    found = true
+                    break
+                }
+            }
+            if (!found) return@forEach
+            val delay = Duration.between(now, next).toMillis().coerceAtLeast(1_000)
+            val request = PeriodicWorkRequestBuilder<TaskReminderWorker>(24, TimeUnit.HOURS)
+                .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+                .setInputData(workDataOf(
+                    TaskReminderWorker.KEY_ID to activity.id,
+                    TaskReminderWorker.KEY_TITLE to activity.title,
+                    TaskReminderWorker.KEY_CATEGORY to activity.category,
+                    TaskReminderWorker.KEY_DAYS to activity.daysOfWeek,
+                    TaskReminderWorker.KEY_START to activity.startMinuteOfDay
+                ))
+                .addTag("tempo_task_reminder")
+                .build()
+            manager.enqueueUniquePeriodicWork("tempo_task_\${activity.id}", ExistingPeriodicWorkPolicy.UPDATE, request)
+        }
+    }
+}
+
+class WaterReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val prefs = applicationContext.getSharedPreferences("tempo_water", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("reminders", true) || !TempoNotifications.canNotify(applicationContext)) return@withContext Result.success()
+        val goal = prefs.getInt("goal_ml", 2000).coerceAtLeast(250)
+        val glass = prefs.getInt("glass_ml", 250).coerceAtLeast(100)
+        val reason = prefs.getString("reason", "Criar um hábito saudável") ?: "Criar um hábito saudável"
+        val today = LocalDate.now()
+        val zone = ZoneId.systemDefault()
+        val start = today.atStartOfDay(zone).toInstant().toEpochMilli()
+        val end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val database = androidx.room.Room.databaseBuilder(applicationContext, TempoDatabase::class.java, "tempo_database")
+            .addMigrations(TempoDatabase.MIGRATION_1_2, TempoDatabase.MIGRATION_2_3)
+            .build()
+        try {
+            val consumed = database.tempoDao().getWaterTotal(start, end)
+            val percent = (consumed * 100 / goal).coerceIn(0, 100)
+            val remaining = (goal - consumed).coerceAtLeast(0)
+            val glasses = (remaining + glass - 1) / glass
+            if (remaining == 0) {
+                TempoNotifications.show(applicationContext, TempoNotifications.WATER_CHANNEL, 7101, "Meta de hidratação concluída", "Você já alcançou sua meta de hoje. Parabéns pela constância!")
+            } else {
+                val message = when (reason) {
+                    "Pele mais saudável" -> "Um momento de autocuidado: você já completou \${percent}% da sua meta. Faltam \${glasses} copos."
+                    "Melhorar meu desempenho nos treinos" -> "Hidratação também faz parte da rotina de treino. Faltam \${glasses} copos para sua meta."
+                    "Cuidar da saúde" -> "Você já chegou a \${percent}% da sua meta. Faça uma pausa e cuide de você."
+                    "Mais disposição" -> "Respire, faça uma pausa e beba água. Faltam \${glasses} copos para sua meta."
+                    else -> "Um copo de cada vez: faltam \${glasses} copos para completar sua meta de hoje."
+                }
+                TempoNotifications.show(applicationContext, TempoNotifications.WATER_CHANNEL, 7101, "Hora de se hidratar 💧", message)
+            }
+        } finally {
+            database.close()
+        }
+        Result.success()
+    }
+}
+
+class TaskReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        if (!TempoNotifications.canNotify(applicationContext)) return Result.success()
+        val id = inputData.getLong(KEY_ID, -1L)
+        val title = inputData.getString(KEY_TITLE) ?: "Sua atividade"
+        val category = inputData.getString(KEY_CATEGORY) ?: "Rotina"
+        val days = inputData.getString(KEY_DAYS).orEmpty().split(",").mapNotNull { it.toIntOrNull() }.toSet()
+        val today = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
+        val isoDay = if (today == Calendar.SUNDAY) 7 else today - 1
+        if (isoDay in days) {
+            val start = inputData.getInt(KEY_START, 0)
+            val time = "%02d:%02d".format(start / 60, start % 60)
+            TempoNotifications.show(applicationContext, TempoNotifications.TASK_CHANNEL, (id % Int.MAX_VALUE).toInt(),
+                "Está na hora: \${title}", "Sua atividade de \${category} começa às \${time}. Prepare-se e siga no seu ritmo.")
+        }
+        return Result.success()
+    }
+
+    companion object {
+        const val KEY_ID = "activity_id"
+        const val KEY_TITLE = "activity_title"
+        const val KEY_CATEGORY = "activity_category"
+        const val KEY_DAYS = "activity_days"
+        const val KEY_START = "activity_start"
+    }
+}
