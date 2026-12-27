@@ -35,8 +35,9 @@ fun ExecutionScreen(dao: TempoDao) {
         }
     }
 
-    val activity = activities.firstOrNull { it.id == run?.activityId }
-    val elapsed = run?.let {
+    val currentRun = run
+    val activity = activities.firstOrNull { it.id == currentRun?.activityId }
+    val elapsed = currentRun?.let {
         it.elapsedBeforePauseMillis +
             if (it.isRunning) (now - it.startedAtEpochMillis).coerceAtLeast(0) else 0
     } ?: 0L
@@ -44,8 +45,8 @@ fun ExecutionScreen(dao: TempoDao) {
     val remaining = (totalMillis - elapsed).coerceAtLeast(0)
     val colors = MaterialTheme.colorScheme
 
-    LaunchedEffect(run?.id, run?.status, run?.isRunning, elapsed, totalMillis) {
-        val current = run
+    LaunchedEffect(currentRun?.id, currentRun?.status, currentRun?.isRunning, elapsed, totalMillis) {
+        val current = currentRun
         if (current != null && current.status == "RUNNING" && current.isRunning &&
             totalMillis > 0 && elapsed >= totalMillis
         ) {
@@ -57,7 +58,7 @@ fun ExecutionScreen(dao: TempoDao) {
         }
     }
 
-    if (run == null || run.status == "COMPLETED" || activity == null) {
+    if (currentRun == null || currentRun.status == "COMPLETED" || activity == null) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(20.dp),
@@ -67,7 +68,7 @@ fun ExecutionScreen(dao: TempoDao) {
                 Text("Modo de foco", color = colors.onBackground, fontSize = 26.sp)
                 Text("Escolha uma atividade e dedique seu tempo a ela.", color = colors.onSurfaceVariant, fontSize = 13.sp)
             }
-            if (run?.status == "COMPLETED") {
+            if (currentRun?.status == "COMPLETED") {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceVariant), shape = RoundedCornerShape(22.dp)) {
                         Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -138,9 +139,9 @@ fun ExecutionScreen(dao: TempoDao) {
             )
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (run?.isRunning == true) {
+                if (currentRun.isRunning) {
                     Button(onClick = {
-                        val current = run!!
+                        val current = currentRun
                         val accumulated = current.elapsedBeforePauseMillis +
                             (System.currentTimeMillis() - current.startedAtEpochMillis).coerceAtLeast(0)
                         scope.launch {
@@ -172,7 +173,7 @@ fun ExecutionScreen(dao: TempoDao) {
                 }
                 OutlinedButton(onClick = {
                     scope.launch {
-                        dao.saveActiveRun(run!!.copy(
+                        dao.saveActiveRun(currentRun.copy(
                             elapsedBeforePauseMillis = elapsed.coerceAtMost(totalMillis),
                             isRunning = false,
                             status = "COMPLETED"
