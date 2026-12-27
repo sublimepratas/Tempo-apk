@@ -29,10 +29,26 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("tempo_preferences", MODE_PRIVATE)
         setContent {
             var paletteId by remember { mutableStateOf(prefs.getString("accent_palette", "lime") ?: "lime") }
-            val palette = TempoPalettes.byId(paletteId)
+            var customHex by remember { mutableStateOf(prefs.getString("custom_accent_hex", "FF4D8D") ?: "FF4D8D") }
+            val customColor = remember(customHex) {
+                runCatching { Color(android.graphics.Color.parseColor("#$customHex")) }
+                    .getOrDefault(Color(0xFFFF4D8D))
+            }
+            val palette = if (paletteId == "custom") {
+                TempoPalette("custom", "Personalizada", customColor, customColor.copy(alpha = 0.22f))
+            } else TempoPalettes.byId(paletteId)
             TempoTheme(palette) {
                 TempoHome(
                     palette = palette,
+                    customHex = customHex,
+                    onCustomColorChange = { value ->
+                        customHex = value
+                        prefs.edit().putString("custom_accent_hex", value).apply()
+                        if (value.length == 6) {
+                            paletteId = "custom"
+                            prefs.edit().putString("accent_palette", "custom").apply()
+                        }
+                    },
                     onPaletteChange = {
                         paletteId = it
                         prefs.edit().putString("accent_palette", it).apply()
@@ -46,6 +62,8 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun TempoHome(
     palette: TempoPalette,
+    customHex: String,
+    onCustomColorChange: (String) -> Unit,
     onPaletteChange: (String) -> Unit
 ) {
     var selectedTab by remember { mutableStateOf("Hoje") }
@@ -79,7 +97,9 @@ private fun TempoHome(
             ThemeSettings(
                 modifier = Modifier.padding(padding),
                 selectedPalette = palette.id,
+                customHex = customHex,
                 onPaletteChange = onPaletteChange,
+                onCustomColorChange = onCustomColorChange,
                 onBack = { showSettings = false }
             )
         } else {
@@ -159,7 +179,9 @@ private fun TempoHome(
 private fun ThemeSettings(
     modifier: Modifier,
     selectedPalette: String,
+    customHex: String,
     onPaletteChange: (String) -> Unit,
+    onCustomColorChange: (String) -> Unit,
     onBack: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -205,6 +227,29 @@ private fun ThemeSettings(
                             repeat(3 - rowPalettes.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
+                }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = colors.surface), shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("COR PERSONALIZADA", color = colors.onSurface, fontSize = 12.sp, letterSpacing = 1.sp)
+                    Text("Use qualquer cor em hexadecimal para criar seu próprio destaque.", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                    OutlinedTextField(
+                        value = customHex,
+                        onValueChange = { value ->
+                            onCustomColorChange(value.filter { it.isDigit() || it.lowercaseChar() in 'a'..'f' }.take(6).uppercase())
+                        },
+                        label = { Text("Hexadecimal (ex.: FF4D8D)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        leadingIcon = { Icon(Icons.Rounded.Palette, contentDescription = null) }
+                    )
+                    Text(
+                        if (customHex.length == 6) "Sua cor personalizada está aplicada." else "Digite 6 caracteres para aplicar a cor.",
+                        color = colors.onSurfaceVariant,
+                        fontSize = 11.sp
+                    )
                 }
             }
         }
