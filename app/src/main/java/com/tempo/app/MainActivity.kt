@@ -1,6 +1,10 @@
 package com.tempo.app
 
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.room.Room
@@ -29,6 +33,13 @@ import com.tempo.app.ui.TempoTheme
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TempoNotifications.createChannels(this)
+        val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val waterPrefs = getSharedPreferences("tempo_water", MODE_PRIVATE)
+        TempoNotifications.scheduleWater(this, waterPrefs.getBoolean("reminders", true))
         val prefs = getSharedPreferences("tempo_preferences", MODE_PRIVATE)
         val dao = Room.databaseBuilder(
             applicationContext,
