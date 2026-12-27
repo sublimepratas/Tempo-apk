@@ -32,3 +32,14 @@ data class WaterEntryEntity(
     val amountMl: Int,
     val timestampEpochMillis: Long = System.currentTimeMillis()
 )
+
+
+@Entity(tableName = "active_run")
+data class ActiveRunEntity(
+    @PrimaryKey val id: Int = 1,
+    val activityId: Long,
+    val startedAtEpochMillis: Long,
+    val elapsedBeforePauseMillis: Long = 0,
+    val isRunning: Boolean = true,
+    val status: String = "RUNNING"
+)
