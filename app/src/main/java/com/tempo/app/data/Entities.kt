@@ -41,5 +41,6 @@ data class ActiveRunEntity(
     val startedAtEpochMillis: Long,
     val elapsedBeforePauseMillis: Long = 0,
     val isRunning: Boolean = true,
-    val status: String = "RUNNING"
+    val status: String = "RUNNING",
+    val currentSegmentIndex: Int = 0
 )
