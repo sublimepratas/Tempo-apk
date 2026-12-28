@@ -39,6 +39,7 @@ import androidx.room.Room
 import com.tempo.app.data.TempoDatabase
 import com.tempo.app.data.TempoDao
 import com.tempo.app.data.ActivityEntity
+import com.tempo.app.data.DailyCheckInEntity
 import com.tempo.app.ui.*
 import java.time.LocalDate
 import java.time.format.TextStyle
@@ -79,6 +80,8 @@ private fun TempoHome(dao: TempoDao) {
     val (feedback, view) = rememberTempoFeedback()
     val tabs = listOf("Hoje", "Rotina", "Foco", "Água", "Progresso")
     val activities by dao.observeActivities().collectAsState(initial = emptyList())
+    val todayKey = java.time.LocalDate.now().toString()
+    val todayCheckIns by dao.observeDailyCheckIns(todayKey).collectAsState(initial = emptyList())
 
     fun finishTutorial() {
         prefs.edit().putBoolean("onboarding_done", true).apply()
@@ -173,6 +176,9 @@ private fun TempoHome(dao: TempoDao) {
                         "Progresso" -> TempoProgressScreen(dao)
                         else -> TodayScreen(
                             activities,
+                            dao,
+                            todayKey,
+                            todayCheckIns,
                             { feedback.play(TempoSoundCue.NAVIGATION, view); selectedTab = "Rotina" },
                             { feedback.play(TempoSoundCue.FOCUS, view); selectedTab = "Foco" },
                             { feedback.play(TempoSoundCue.WATER_DROP, view); selectedTab = "Água" },
@@ -323,6 +329,9 @@ private fun TempoHome(dao: TempoDao) {
 @Composable
 private fun TodayScreen(
     activities: List<ActivityEntity>,
+    dao: TempoDao,
+    todayKey: String,
+    checkIns: List<DailyCheckInEntity>,
     onRoutine: () -> Unit,
     onFocus: () -> Unit,
     onWater: () -> Unit,
@@ -365,6 +374,45 @@ private fun TodayScreen(
                     }
                 }
             )
+        }
+        item {
+            val dayNumber = java.time.LocalDate.now().dayOfWeek.value
+            val plannedToday = activities.filter { it.daysOfWeek.split(",").contains(dayNumber.toString()) }
+            val doneCount = plannedToday.count { task -> checkIns.any { it.activityId == task.id && it.completed } }
+            val checkInScope = rememberCoroutineScope()
+            TempoGlassCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        TempoEyebrow("CHECK-IN DIÁRIO")
+                        Text("O que você já fez hoje?", color = TempoVisual.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text("$doneCount/${plannedToday.size}", color = TempoVisual.accent, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                }
+                if (plannedToday.isEmpty()) {
+                    Text("Suas atividades programadas para hoje aparecerão aqui. Adicione dias na aba Rotina.", color = TempoVisual.muted, fontSize = 12.sp)
+                } else {
+                    plannedToday.forEach { task ->
+                        val completed = checkIns.any { it.activityId == task.id && it.completed }
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            Checkbox(
+                                checked = completed,
+                                onCheckedChange = { checked ->
+                                    feedback.play(if (checked) TempoSoundCue.SUCCESS else TempoSoundCue.CLICK, feedbackView)
+                                    val checkInId = "${todayKey}_${task.id}"
+                                    checkInScope.launch {
+                                        if (checked) dao.saveDailyCheckIn(DailyCheckInEntity(id = checkInId, activityId = task.id, dateKey = todayKey))
+                                        else dao.deleteDailyCheckIn(checkInId)
+                                    }
+                                }
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(task.title, color = if (completed) TempoVisual.muted else TempoVisual.text, fontSize = 13.sp, textDecoration = if (completed) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
+                                Text("%02d:%02d – %02d:%02d".format(task.startMinuteOfDay / 60, task.startMinuteOfDay % 60, task.endMinuteOfDay / 60, task.endMinuteOfDay % 60), color = TempoVisual.muted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+            }
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
