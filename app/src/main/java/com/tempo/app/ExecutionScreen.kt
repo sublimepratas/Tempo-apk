@@ -42,7 +42,7 @@ fun ExecutionScreen(dao: TempoDao) {
     var segments by remember { mutableStateOf<List<FocusSegmentEntity>>(emptyList()) }
 
     val currentRun = run
-    val activity = activities.firstOrNull { it.id == currentRun?.activityId }
+    val activity = activities.firstOrNull { it.id == currentRun?.activityId && it.useFocusSessions }
 
     LaunchedEffect(activity?.id, activity?.useFocusSessions) {
         segments = if (activity?.useFocusSessions == true) dao.getSegments(activity.id) else emptyList()
