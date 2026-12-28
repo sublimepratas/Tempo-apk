@@ -204,8 +204,22 @@ class TaskReminderWorker(context: Context, params: WorkerParameters) : Coroutine
         if (isoDay in days) {
             val start = inputData.getInt(KEY_START, 0)
             val time = "%02d:%02d".format(start / 60, start % 60)
-            TempoNotifications.show(applicationContext, TempoNotifications.TASK_CHANNEL, (id % Int.MAX_VALUE).toInt(),
-                "Está na hora: ${title}", "Sua atividade de ${category} começa às ${time}. Prepare-se e siga no seu ritmo.")
+            val preferences = applicationContext.getSharedPreferences("tempo_preferences", Context.MODE_PRIVATE)
+            val goal = preferences.getString("user_goal", "Ter mais saúde e disposição") ?: "Ter mais saúde e disposição"
+            val nudge = when (goal) {
+                "Estudar melhor e aprender mais" -> "Um bloco de cada vez ajuda você a avançar nos estudos."
+                "Ter mais saúde e disposição" -> "Pequenas escolhas consistentes também contam para seu bem-estar."
+                "Treinar e manter constância" -> "A constância é construída sessão por sessão."
+                "Organizar meu trabalho e minhas tarefas" -> "Siga no seu ritmo e priorize o próximo passo."
+                else -> "Faça o que for possível hoje e reserve espaço para descansar."
+            }
+            TempoNotifications.show(
+                applicationContext,
+                TempoNotifications.TASK_CHANNEL,
+                (id % Int.MAX_VALUE).toInt(),
+                "Está na hora: $title",
+                "Sua atividade de $category começa às $time. $nudge"
+            )
         }
         return Result.success()
     }
