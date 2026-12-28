@@ -48,7 +48,8 @@ fun RoutineScreen(
     onCreateHabitOpened: () -> Unit = {},
     onActivitySaved: () -> Unit = {},
     onCreateTargetBounds: (Rect) -> Unit = {},
-    onTutorialCreateDismissed: () -> Unit = {}
+    onTutorialCreateDismissed: () -> Unit = {},
+    openCreateSignal: Int = 0
 ) {
     val activities by dao.observeActivities().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
@@ -61,6 +62,14 @@ fun RoutineScreen(
     var showEditor by remember { mutableStateOf(false) }
     var tutorialEditor by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ActivityEntity?>(null) }
+    LaunchedEffect(openCreateSignal) {
+        if (openCreateSignal > 0) {
+            editing = null
+            tutorialEditor = true
+            onCreateHabitOpened()
+            showEditor = true
+        }
+    }
     val colors = MaterialTheme.colorScheme
 
     LazyColumn(
@@ -160,6 +169,7 @@ fun RoutineScreen(
                 tutorialEditor = false
             },
             onSave = { title, category, start, end, days, fixed, useFocus, sections, work, rest ->
+                val savedFromTutorial = tutorialEditor
                 scope.launch {
                     val duration = if (useFocus) sections * work + (sections - 1) * rest else end - start
                     val entity = ActivityEntity(
@@ -192,7 +202,7 @@ fun RoutineScreen(
                         }
                         dao.saveSegments(segments)
                     }
-                    if (tutorialEditor) onActivitySaved()
+                    if (savedFromTutorial) onActivitySaved()
                 }
                 showEditor = false
                 tutorialEditor = false
