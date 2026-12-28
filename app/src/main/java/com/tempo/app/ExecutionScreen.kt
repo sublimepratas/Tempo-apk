@@ -1,5 +1,6 @@
 package com.tempo.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -16,10 +17,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import com.tempo.app.data.ActiveRunEntity
 import com.tempo.app.data.ActivityEntity
 import com.tempo.app.data.FocusSegmentEntity
 import com.tempo.app.data.TempoDao
+import com.tempo.app.ui.TempoBackgroundBrush
+import com.tempo.app.ui.TempoVisual
+import com.tempo.app.ui.TempoPhotoHero
+import com.tempo.app.ui.TempoEyebrow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -91,13 +97,20 @@ fun ExecutionScreen(dao: TempoDao) {
 
     if (currentRun == null || currentRun.status == "COMPLETED" || activity == null) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().background(TempoBackgroundBrush),
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                Text("Modo de foco", color = colors.onBackground, fontSize = 26.sp)
-                Text("Escolha uma atividade e dedique seu tempo a ela.", color = colors.onSurfaceVariant, fontSize = 13.sp)
+                TempoPhotoHero(
+                    title = "Entre no foco.",
+                    subtitle = "Proteja um espaço para o que importa.",
+                    modifier = Modifier.fillMaxWidth().height(205.dp),
+                    imageUrl = TempoVisual.photoForest,
+                    eyebrow = "PRESENÇA • CONCENTRAÇÃO"
+                )
+                TempoEyebrow("ESCOLHA SEU PRÓXIMO PASSO")
+                Text("Atividades disponíveis", color = TempoVisual.text, fontSize = 19.sp)
             }
             if (currentRun?.status == "COMPLETED") {
                 item {
@@ -144,15 +157,12 @@ fun ExecutionScreen(dao: TempoDao) {
         }
     } else {
         Column(
-            modifier = Modifier.fillMaxSize().padding(20.dp),
+            modifier = Modifier.fillMaxSize().background(TempoBackgroundBrush).padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(4.dp))
-            Text(
-                if (currentSegment?.kind == "BREAK") "PAUSA" else "MOMENTO DE CONCENTRAÇÃO",
-                color = colors.primary, fontSize = 11.sp, letterSpacing = 1.5.sp
-            )
+            TempoEyebrow(if (currentSegment?.kind == "BREAK") "PAUSA • RESPIRE" else "MOMENTO DE CONCENTRAÇÃO")
             Text(activity.title, color = colors.onBackground, fontSize = 25.sp)
             Text(
                 if (currentSegment?.kind == "BREAK") "Descanse um pouco. Você está indo bem."
@@ -181,7 +191,7 @@ fun ExecutionScreen(dao: TempoDao) {
                 )
             }
             Spacer(Modifier.height(4.dp))
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(226.dp)) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(250.dp).background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x333D9B52), Color.Transparent)), RoundedCornerShape(50))) {
                 CircularProgressIndicator(
                     progress = { if (phaseDurationMillis > 0) (phaseElapsed.toFloat() / phaseDurationMillis).coerceIn(0f, 1f) else 0f },
                     modifier = Modifier.fillMaxSize(),
