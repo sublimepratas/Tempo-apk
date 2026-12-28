@@ -83,10 +83,10 @@ object TempoNotifications {
         var next = now.toLocalDate().atTime(safeHour, 0)
         if (!next.isAfter(now)) next = next.plusDays(1)
         val delay = Duration.between(now, next).toMillis().coerceAtLeast(1_000)
-        val request = OneTimeWorkRequestBuilder<BedtimeReminderWorker>()
+        val request = PeriodicWorkRequestBuilder<BedtimeReminderWorker>(24, TimeUnit.HOURS)
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .build()
-        manager.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request)
+        manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
     fun scheduleTasks(context: Context, activities: List<com.tempo.app.data.ActivityEntity>) {
@@ -191,7 +191,6 @@ class BedtimeReminderWorker(context: Context, params: WorkerParameters) : Corout
                 message
             )
         }
-        if (enabled) TempoNotifications.scheduleBedtime(applicationContext, true, hour)
         return Result.success()
     }
 }
