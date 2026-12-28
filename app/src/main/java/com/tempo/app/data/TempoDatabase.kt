@@ -58,7 +58,6 @@ abstract class TempoDatabase : RoomDatabase() {
                     )
                     """.trimIndent()
                 )
-                db.execSQL("CREATE INDEX IF NOT EXISTS index_daily_checkins_dateKey ON daily_checkins(dateKey)")
             }
         }
     }
