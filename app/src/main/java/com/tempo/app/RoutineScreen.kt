@@ -171,13 +171,14 @@ fun RoutineScreen(
             onSave = { title, category, start, end, days, fixed, useFocus, sections, work, rest ->
                 val savedFromTutorial = tutorialEditor
                 scope.launch {
-                    val duration = if (useFocus) sections * work + (sections - 1) * rest else end - start
+                    val duration = if (useFocus) sections * work + (sections - 1) * rest else 0
+                    val actualEnd = if (useFocus) start + duration else end
                     val entity = ActivityEntity(
                         id = editing?.id ?: 0,
                         title = title.trim(),
                         category = category.trim().ifBlank { "Geral" },
                         startMinuteOfDay = start,
-                        endMinuteOfDay = start + duration,
+                        endMinuteOfDay = actualEnd,
                         durationMinutes = duration,
                         daysOfWeek = days.sorted().joinToString(","),
                         isFixed = fixed,
@@ -254,8 +255,10 @@ private fun ActivityCard(
                 Spacer(Modifier.width(5.dp))
                 Text("${formatTime(activity.startMinuteOfDay)} – ${formatTime(activity.endMinuteOfDay)}", color = colors.onSurfaceVariant, fontSize = 12.sp)
                 Spacer(Modifier.width(12.dp))
-                Surface(color = colors.surfaceVariant, shape = CircleShape) {
-                    Text("${activity.durationMinutes} min", color = colors.onSurface, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), fontSize = 11.sp)
+                if (activity.useFocusSessions) {
+                    Surface(color = colors.surfaceVariant, shape = CircleShape) {
+                        Text("${activity.durationMinutes} min de foco", color = colors.onSurface, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp), fontSize = 11.sp)
+                    }
                 }
                 if (activity.isFixed) {
                     Spacer(Modifier.width(6.dp))
