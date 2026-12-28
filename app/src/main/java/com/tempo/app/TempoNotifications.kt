@@ -67,6 +67,24 @@ object TempoNotifications {
         manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
+    fun scheduleBedtime(context: Context, enabled: Boolean, hour: Int = 22) {
+        val manager = WorkManager.getInstance(context)
+        val name = "tempo_bedtime_reminder"
+        if (!enabled) {
+            manager.cancelUniqueWork(name)
+            return
+        }
+        val safeHour = hour.coerceIn(18, 23)
+        val now = LocalDateTime.now()
+        var next = now.toLocalDate().atTime(safeHour, 0)
+        if (!next.isAfter(now)) next = next.plusDays(1)
+        val delay = Duration.between(now, next).toMillis().coerceAtLeast(1_000)
+        val request = OneTimeWorkRequestBuilder<BedtimeReminderWorker>()
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .build()
+        manager.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request)
+    }
+
     fun scheduleTasks(context: Context, activities: List<com.tempo.app.data.ActivityEntity>) {
         val manager = WorkManager.getInstance(context)
         manager.cancelAllWorkByTag("tempo_task_reminder")
@@ -138,6 +156,39 @@ class WaterReminderWorker(context: Context, params: WorkerParameters) : Coroutin
             database.close()
         }
         Result.success()
+    }
+}
+
+class BedtimeReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val preferences = applicationContext.getSharedPreferences("tempo_preferences", Context.MODE_PRIVATE)
+        val enabled = preferences.getBoolean("bedtime_reminder", true)
+        val hour = preferences.getInt("bedtime_hour", 22).coerceIn(18, 23)
+        if (enabled && TempoNotifications.canNotify(applicationContext)) {
+            val defaultGoal = "Ter mais saúde e disposição"
+            val goal = preferences.getString("user_goal", defaultGoal) ?: defaultGoal
+            val message = when (goal) {
+                "Estudar melhor e aprender mais" ->
+                    "Hora de desacelerar. Um sono regular favorece a atenção e a consolidação da memória. Amanhã você continua avançando nos estudos."
+                "Ter mais saúde e disposição" ->
+                    "Seu corpo também precisa de recuperação. Encerre o dia com calma e preserve um horário de descanso."
+                "Treinar e manter constância" ->
+                    "A recuperação faz parte da evolução. Prepare-se para descansar e voltar aos treinos no seu ritmo amanhã."
+                "Organizar meu trabalho e minhas tarefas" ->
+                    "Feche o dia sem tentar resolver tudo agora. Um bom descanso ajuda você a começar amanhã com mais clareza."
+                else ->
+                    "Você não precisa resolver tudo hoje. Desacelere, cuide de si e reserve espaço para descansar."
+            }
+            TempoNotifications.show(
+                applicationContext,
+                TempoNotifications.TASK_CHANNEL,
+                7201,
+                "Hora de encerrar o dia 🌙",
+                message
+            )
+        }
+        if (enabled) TempoNotifications.scheduleBedtime(applicationContext, true, hour)
+        return Result.success()
     }
 }
 
