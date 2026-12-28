@@ -41,6 +41,7 @@ fun TempoGoalDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Antes de começar.", color = TempoVisual.text, fontSize = 22.sp)
+                Text("PRIMEIRO PASSO • SEU OBJETIVO", color = TempoVisual.accent, fontSize = 9.sp, letterSpacing = 1.2.sp)
                 Text("O que fez você querer organizar sua rotina?", color = TempoVisual.muted, fontSize = 13.sp)
             }
         },
@@ -81,6 +82,7 @@ fun TempoTutorialOverlay(
     description: String,
     targetBounds: Rect?,
     primaryLabel: String,
+    secondaryLabel: String = "Pular tutorial",
     onPrimary: () -> Unit,
     onSkip: () -> Unit
 ) {
@@ -151,7 +153,7 @@ fun TempoTutorialOverlay(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onSkip) { Text("Pular tutorial", color = TempoVisual.muted, fontSize = 11.sp) }
+                    TextButton(onClick = onSkip) { Text(secondaryLabel, color = TempoVisual.muted, fontSize = 11.sp) }
                     Button(onClick = onPrimary) { Text(primaryLabel) }
                 }
             }
