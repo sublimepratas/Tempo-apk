@@ -118,5 +118,5 @@ fun TempoGlassCard(modifier: Modifier = Modifier, content: @Composable ColumnSco
 @Composable
 fun TempoEyebrow(text: String, modifier: Modifier = Modifier) {
     Text(text, modifier = modifier, style = MaterialTheme.typography.labelSmall,
-        color = Color(0xFFA8C3AC), letterSpacing = androidx.compose.ui.unit.sp(1.5f))
+        color = Color(0xFFA8C3AC), letterSpacing = 1.5f.sp)
 }
