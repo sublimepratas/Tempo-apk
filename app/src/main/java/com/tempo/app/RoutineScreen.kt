@@ -24,6 +24,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.tempo.app.data.ActivityEntity
 import com.tempo.app.data.FocusSegmentEntity
 import com.tempo.app.data.TempoDao
@@ -39,15 +42,24 @@ private val weekDays = listOf(
 )
 
 @Composable
-fun RoutineScreen(dao: TempoDao) {
+fun RoutineScreen(
+    dao: TempoDao,
+    tutorialActive: Boolean = false,
+    onCreateHabitOpened: () -> Unit = {},
+    onActivitySaved: () -> Unit = {},
+    onCreateTargetBounds: (Rect) -> Unit = {},
+    onTutorialCreateDismissed: () -> Unit = {}
+) {
     val activities by dao.observeActivities().collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val (feedback, feedbackView) = rememberTempoFeedback()
     LaunchedEffect(activities) {
         TempoNotifications.scheduleTasks(context, activities)
     }
     var editing by remember { mutableStateOf<ActivityEntity?>(null) }
     var showEditor by remember { mutableStateOf(false) }
+    var tutorialEditor by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<ActivityEntity?>(null) }
     val colors = MaterialTheme.colorScheme
 
@@ -70,7 +82,16 @@ fun RoutineScreen(dao: TempoDao) {
                         TempoEyebrow("SEU PLANEJAMENTO")
                         Text("Atividades e hábitos", color = TempoVisual.text, fontSize = 19.sp)
                     }
-                    FilledIconButton(onClick = { editing = null; showEditor = true }) {
+                    FilledIconButton(
+                        onClick = {
+                            feedback.play(TempoSoundCue.CLICK, feedbackView)
+                            editing = null
+                            tutorialEditor = tutorialActive
+                            if (tutorialActive) onCreateHabitOpened()
+                            showEditor = true
+                        },
+                        modifier = Modifier.onGloballyPositioned { onCreateTargetBounds(it.boundsInRoot()) }
+                    ) {
                         Icon(Icons.Rounded.Add, contentDescription = "Adicionar atividade")
                     }
                 }
@@ -97,7 +118,13 @@ fun RoutineScreen(dao: TempoDao) {
                         Text("Sua rotina começa aqui", color = colors.onSurface, fontSize = 18.sp)
                         Text("Crie atividades como estudar, treinar, ler ou descansar.", color = colors.onSurfaceVariant, fontSize = 12.sp)
                         Spacer(Modifier.height(14.dp))
-                        Button(onClick = { editing = null; showEditor = true }) {
+                        Button(onClick = {
+                            feedback.play(TempoSoundCue.CLICK, feedbackView)
+                            editing = null
+                            tutorialEditor = tutorialActive
+                            if (tutorialActive) onCreateHabitOpened()
+                            showEditor = true
+                        }) {
                             Icon(Icons.Rounded.Add, null)
                             Spacer(Modifier.width(6.dp))
                             Text("Adicionar primeira atividade")
@@ -109,8 +136,13 @@ fun RoutineScreen(dao: TempoDao) {
             items(activities, key = { it.id }) { activity ->
                 ActivityCard(
                     activity = activity,
-                    onEdit = { editing = activity; showEditor = true },
-                    onDelete = { pendingDelete = activity }
+                    onEdit = {
+                        feedback.play(TempoSoundCue.CLICK, feedbackView)
+                        editing = activity
+                        tutorialEditor = false
+                        showEditor = true
+                    },
+                    onDelete = { feedback.play(TempoSoundCue.BACK, feedbackView); pendingDelete = activity }
                 )
             }
         }
@@ -121,7 +153,12 @@ fun RoutineScreen(dao: TempoDao) {
         ActivityEditorDialog(
             activity = editing,
             dao = dao,
-            onDismiss = { showEditor = false },
+            showTutorialHint = tutorialEditor,
+            onDismiss = {
+                showEditor = false
+                if (tutorialEditor) onTutorialCreateDismissed()
+                tutorialEditor = false
+            },
             onSave = { title, category, start, end, days, fixed, useFocus, sections, work, rest ->
                 scope.launch {
                     val duration = if (useFocus) sections * work + (sections - 1) * rest else end - start
@@ -155,8 +192,10 @@ fun RoutineScreen(dao: TempoDao) {
                         }
                         dao.saveSegments(segments)
                     }
+                    if (tutorialEditor) onActivitySaved()
                 }
                 showEditor = false
+                tutorialEditor = false
             }
         )
     }
@@ -169,6 +208,7 @@ fun RoutineScreen(dao: TempoDao) {
             text = { Text("${activity.title} será removida da sua rotina.") },
             confirmButton = {
                 TextButton(onClick = {
+                    feedback.play(TempoSoundCue.BACK, feedbackView)
                     scope.launch {
                         dao.deleteSegments(activity.id)
                         dao.deleteActivity(activity)
@@ -176,7 +216,7 @@ fun RoutineScreen(dao: TempoDao) {
                     pendingDelete = null
                 }) { Text("Excluir", color = colors.error) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancelar") } }
+            dismissButton = { TextButton(onClick = { feedback.play(TempoSoundCue.BACK, feedbackView); pendingDelete = null }) { Text("Cancelar") } }
         )
     }
 }
@@ -235,6 +275,7 @@ private fun ActivityCard(
 private fun ActivityEditorDialog(
     activity: ActivityEntity?,
     dao: TempoDao,
+    showTutorialHint: Boolean,
     onDismiss: () -> Unit,
     onSave: (String, String, Int, Int, Set<Int>, Boolean, Boolean, Int, Int, Int) -> Unit
 ) {
@@ -290,6 +331,16 @@ private fun ActivityEditorDialog(
             ) {
                 androidx.compose.foundation.rememberScrollState().let { scroll ->
                     Column(Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (showTutorialHint) {
+                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF294630)), shape = RoundedCornerShape(15.dp)) {
+                                Text(
+                                    "Um hábito é uma atividade que você quer repetir com constância. Dê um nome claro, escolha quando acontece e, se quiser, transforme o tempo em sessões de foco com pausas.",
+                                    modifier = Modifier.padding(12.dp),
+                                    color = TempoVisual.text,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
                         OutlinedTextField(title, { title = it }, label = { Text("Nome da atividade") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(category, { category = it }, label = { Text("Categoria") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Text("Dias da semana", style = MaterialTheme.typography.labelMedium)
