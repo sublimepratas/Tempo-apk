@@ -169,12 +169,13 @@ class BedtimeReminderWorker(context: Context, params: WorkerParameters) : Corout
         val preferences = applicationContext.getSharedPreferences("tempo_preferences", Context.MODE_PRIVATE)
         val enabled = preferences.getBoolean("bedtime_reminder", true)
         val hour = preferences.getInt("bedtime_hour", 22).coerceIn(18, 23)
-        if (enabled && TempoNotifications.canNotify(applicationContext)) {
+        if (enabled) {
             val defaultGoal = "Ter mais saúde e disposição"
             val goal = preferences.getString("user_goal", defaultGoal) ?: defaultGoal
+            val title = "Hora de encerrar o dia"
             val message = when (goal) {
                 "Estudar melhor e aprender mais" ->
-                    "Hora de desacelerar. Um sono regular favorece a atenção e a consolidação da memória. Amanhã você continua avançando nos estudos."
+                    "Um sono regular favorece a atenção e a consolidação da memória. Amanhã você continua avançando nos estudos."
                 "Ter mais saúde e disposição" ->
                     "Seu corpo também precisa de recuperação. Encerre o dia com calma e preserve um horário de descanso."
                 "Treinar e manter constância" ->
@@ -184,13 +185,17 @@ class BedtimeReminderWorker(context: Context, params: WorkerParameters) : Corout
                 else ->
                     "Você não precisa resolver tudo hoje. Desacelere, cuide de si e reserve espaço para descansar."
             }
-            TempoNotifications.show(
-                applicationContext,
-                TempoNotifications.BEDTIME_CHANNEL,
-                7201,
-                "Hora de encerrar o dia 🌙",
-                message
-            )
+
+            if (TempoOverlayWindow.hasPermission(applicationContext)) {
+                val shown = runCatching {
+                    TempoOverlayWindow.showBedtime(applicationContext, "$title 🌙", message)
+                }.isSuccess
+                if (!shown && TempoNotifications.canNotify(applicationContext)) {
+                    TempoNotifications.show(applicationContext, TempoNotifications.BEDTIME_CHANNEL, 7201, "$title 🌙", message)
+                }
+            } else if (TempoNotifications.canNotify(applicationContext)) {
+                TempoNotifications.show(applicationContext, TempoNotifications.BEDTIME_CHANNEL, 7201, "$title 🌙", message)
+            }
         }
         return Result.success()
     }
