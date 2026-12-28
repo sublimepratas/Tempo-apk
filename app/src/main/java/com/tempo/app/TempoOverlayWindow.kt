@@ -11,7 +11,6 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.view.setPadding
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -36,7 +35,8 @@ object TempoOverlayWindow {
 
             val card = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(context, 24))
+                val cardPadding = dp(context, 24)
+                setPadding(cardPadding, cardPadding, cardPadding, cardPadding)
                 background = GradientDrawable(
                     GradientDrawable.Orientation.TL_BR,
                     intArrayOf(0xFF203629.toInt(), 0xFF122017.toInt(), 0xFF0D1A12.toInt())
