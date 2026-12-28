@@ -11,7 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.dp\nimport androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 
@@ -62,7 +62,7 @@ fun TempoPhotoHero(
 ) {
     Box(
         modifier = modifier
-            .heightIn(min = 190.dp)
+            .height(250.dp)
             .clip(RoundedCornerShape(26.dp))
             .background(TempoCardBrush)
             .border(1.dp, Color(0x2BFFFFFF), RoundedCornerShape(26.dp))
@@ -77,7 +77,7 @@ fun TempoPhotoHero(
             Brush.verticalGradient(listOf(Color(0x44040E08), Color(0xCC06120B), Color(0xF008130D)))
         ))
         Column(Modifier.fillMaxWidth().padding(20.dp)) {
-            Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = Color(0xFFD5E8D8), letterSpacing = androidx.compose.ui.unit.sp(1.5f))
+            Text(eyebrow, style = MaterialTheme.typography.labelSmall, color = Color(0xFFD5E8D8), letterSpacing = 1.5f.sp)
             Spacer(Modifier.weight(1f, fill = false))
             Spacer(Modifier.height(48.dp))
             Text(title, style = MaterialTheme.typography.headlineMedium, color = TempoVisual.text)
