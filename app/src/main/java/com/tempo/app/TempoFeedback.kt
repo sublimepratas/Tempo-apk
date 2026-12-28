@@ -25,8 +25,8 @@ class TempoFeedback(context: Context) {
     init { TempoSoundEngine.prepare(app) }
 
     fun play(cue: TempoSoundCue = TempoSoundCue.CLICK, view: View? = null) {
-        if (!prefs.getBoolean("sounds", true)) return
         runCatching { view?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+        if (!prefs.getBoolean("sounds", true)) return
         TempoSoundEngine.play(app, cue)
     }
 
