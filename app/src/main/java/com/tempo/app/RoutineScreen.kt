@@ -279,6 +279,8 @@ private fun ActivityEditorDialog(
         computedEnd != null && computedEnd < 1440
 
     AlertDialog(
+        containerColor = Color(0xFF17271D),
+        shape = RoundedCornerShape(26.dp),
         onDismissRequest = onDismiss,
         title = { Text(if (activity == null) "Nova atividade" else "Editar atividade") },
         text = {
