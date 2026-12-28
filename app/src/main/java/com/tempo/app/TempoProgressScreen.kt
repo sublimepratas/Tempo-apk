@@ -18,6 +18,7 @@ import com.tempo.app.ui.*
 @Composable
 fun TempoProgressScreen(dao: TempoDao) {
     val activities by dao.observeActivities().collectAsState(initial = emptyList())
+    val (feedback, feedbackView) = rememberTempoFeedback()
     var period by remember { mutableStateOf("Semana") }
     LazyColumn(
         Modifier.fillMaxSize().background(TempoBackgroundBrush),
@@ -47,7 +48,7 @@ fun TempoProgressScreen(dao: TempoDao) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         listOf("Dia","Semana","Mês").forEach {
-                            FilterChip(selected = period == it, onClick = { period = it }, label = { Text(it, fontSize = 10.sp) })
+                            FilterChip(selected = period == it, onClick = { feedback.play(TempoSoundCue.CLICK, feedbackView); period = it }, label = { Text(it, fontSize = 10.sp) })
                         }
                     }
                 }
