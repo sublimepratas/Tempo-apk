@@ -288,7 +288,8 @@ private fun ActivityEditorDialog(
     showTutorialHint: Boolean,
     onDismiss: () -> Unit,
     onSave: (String, String, Int, Int, Set<Int>, Boolean, Boolean, Int, Int, Int) -> Unit
-) {
+ ) {
+    val (feedback, feedbackView) = rememberTempoFeedback()
     var title by remember(activity?.id) { mutableStateOf(activity?.title.orEmpty()) }
     var category by remember(activity?.id) { mutableStateOf(activity?.category ?: "Estudos") }
     var startText by remember(activity?.id) { mutableStateOf(activity?.let { formatTime(it.startMinuteOfDay) } ?: "08:00") }
@@ -359,7 +360,7 @@ private fun ActivityEditorDialog(
                                 val chosen = selectedDays.contains(day)
                                 FilterChip(
                                     selected = chosen,
-                                    onClick = { if (chosen) selectedDays.remove(day) else selectedDays.add(day) },
+                                    onClick = { feedback.play(TempoSoundCue.CLICK, feedbackView); if (chosen) selectedDays.remove(day) else selectedDays.add(day) },
                                     label = { Text(label, fontSize = 10.sp) }
                                 )
                             }
@@ -385,14 +386,14 @@ private fun ActivityEditorDialog(
                                 Text("Horário fixo", style = MaterialTheme.typography.bodyMedium)
                                 Text("Não será deslocado ao reorganizar atrasos.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Switch(fixed, { fixed = it })
+                            Switch(fixed, { fixed = it; feedback.play(TempoSoundCue.CLICK, feedbackView) })
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Usar sessões de foco", style = MaterialTheme.typography.bodyMedium)
                                 Text("Configure blocos de concentração e pausas.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Switch(useFocus, { useFocus = it })
+                            Switch(useFocus, { useFocus = it; feedback.play(TempoSoundCue.CLICK, feedbackView) })
                         }
                         if (useFocus) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -413,12 +414,16 @@ private fun ActivityEditorDialog(
                 enabled = valid,
                 onClick = {
                     if (valid && start != null) {
+                        feedback.play(TempoSoundCue.SUCCESS, feedbackView)
                         onSave(title, category, start, computedEnd!!, selectedDays.toSet(), fixed, useFocus, sections, work, rest)
-                    } else error = "Confira o nome, os horários e selecione pelo menos um dia."
+                    } else {
+                        feedback.play(TempoSoundCue.CLICK, feedbackView)
+                        error = "Confira o nome, os horários e selecione pelo menos um dia."
+                    }
                 }
             ) { Text("Salvar atividade") }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = { feedback.play(TempoSoundCue.BACK, feedbackView); onDismiss() }) { Text("Cancelar") } }
     )
 }
 
