@@ -34,6 +34,7 @@ fun TempoGoalDialog(
     onGoalSelected: (String) -> Unit,
     onContinue: () -> Unit
 ) {
+    val (feedback, feedbackView) = rememberTempoFeedback()
     AlertDialog(
         onDismissRequest = {},
         containerColor = Color(0xFF17271D),
@@ -49,7 +50,7 @@ fun TempoGoalDialog(
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 tempoGoalOptions.forEach { option ->
                     Surface(
-                        onClick = { onGoalSelected(option) },
+                        onClick = { feedback.play(TempoSoundCue.CLICK, feedbackView); onGoalSelected(option) },
                         color = if (selectedGoal == option) Color(0xFF294630) else Color.Transparent,
                         shape = RoundedCornerShape(14.dp)
                     ) {
@@ -57,7 +58,7 @@ fun TempoGoalDialog(
                             Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            RadioButton(selected = selectedGoal == option, onClick = { onGoalSelected(option) })
+                            RadioButton(selected = selectedGoal == option, onClick = { feedback.play(TempoSoundCue.CLICK, feedbackView); onGoalSelected(option) })
                             Spacer(Modifier.width(5.dp))
                             Text(option, color = TempoVisual.text, fontSize = 12.sp)
                         }
@@ -67,7 +68,7 @@ fun TempoGoalDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onContinue, enabled = selectedGoal in tempoGoalOptions) {
+            Button(onClick = { feedback.play(TempoSoundCue.SUCCESS, feedbackView); onContinue() }, enabled = selectedGoal in tempoGoalOptions) {
                 Text("Continuar")
             }
         }
@@ -86,6 +87,7 @@ fun TempoTutorialOverlay(
     onPrimary: () -> Unit,
     onSkip: () -> Unit
 ) {
+    val (feedback, feedbackView) = rememberTempoFeedback()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = androidx.compose.ui.platform.LocalDensity.current
         val widthPx = with(density) { maxWidth.toPx() }
@@ -153,8 +155,8 @@ fun TempoTutorialOverlay(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = onSkip) { Text(secondaryLabel, color = TempoVisual.muted, fontSize = 11.sp) }
-                    Button(onClick = onPrimary) { Text(primaryLabel) }
+                    TextButton(onClick = { feedback.play(TempoSoundCue.BACK, feedbackView); onSkip() }) { Text(secondaryLabel, color = TempoVisual.muted, fontSize = 11.sp) }
+                    Button(onClick = { feedback.play(TempoSoundCue.NAVIGATION, feedbackView); onPrimary() }) { Text(primaryLabel) }
                 }
             }
         }
