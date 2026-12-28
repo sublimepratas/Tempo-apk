@@ -1,5 +1,7 @@
 package com.tempo.app
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -61,6 +63,7 @@ fun ExecutionScreen(dao: TempoDao) {
             if (it.isRunning) (now - it.startedAtEpochMillis).coerceAtLeast(0) else 0
     } ?: 0L
     val phaseRemaining = (phaseDurationMillis - phaseElapsed).coerceAtLeast(0)
+    val animatedPhaseProgress by animateFloatAsState(targetValue = if (phaseDurationMillis > 0) (phaseElapsed.toFloat() / phaseDurationMillis).coerceIn(0f, 1f) else 0f, animationSpec = tween(650), label = "focus-progress")
     val planTotalMillis = if (hasFocusPlan) segments.sumOf { it.durationMinutes } * 60_000L
         else (activity?.durationMinutes ?: 0) * 60_000L
     val completedBeforePhase = if (hasFocusPlan) {
@@ -193,7 +196,7 @@ fun ExecutionScreen(dao: TempoDao) {
             Spacer(Modifier.height(4.dp))
             Box(contentAlignment = Alignment.Center, modifier = Modifier.size(250.dp).background(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x333D9B52), Color.Transparent)), RoundedCornerShape(50))) {
                 CircularProgressIndicator(
-                    progress = { if (phaseDurationMillis > 0) (phaseElapsed.toFloat() / phaseDurationMillis).coerceIn(0f, 1f) else 0f },
+                    progress = { animatedPhaseProgress },
                     modifier = Modifier.fillMaxSize(),
                     strokeWidth = 10.dp,
                     color = colors.primary,
