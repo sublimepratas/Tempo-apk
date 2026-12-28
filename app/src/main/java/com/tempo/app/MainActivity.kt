@@ -167,7 +167,6 @@ private fun TempoHome(dao: TempoDao) {
                             startOnboardingSetup = onboardingStep == "water_setup",
                             onOnboardingSetupComplete = {
                                 onboardingStep = "finish"
-                                feedback.play(TempoSoundCue.SUCCESS, view)
                             },
                             onOnboardingSetupDismiss = { if (onboardingStep == "water_setup") onboardingStep = "water_tab" }
                         )
@@ -194,7 +193,6 @@ private fun TempoHome(dao: TempoDao) {
                     userGoal = selectedGoal
                     prefs.edit().putString("user_goal", selectedGoal).apply()
                     onboardingStep = "intro"
-                    feedback.play(TempoSoundCue.SUCCESS, view)
                 }
             )
             "intro" -> TempoTutorialOverlay(
@@ -202,7 +200,7 @@ private fun TempoHome(dao: TempoDao) {
                 title = "Seu tempo começa aqui.",
                 description = "O Tempo reúne sua rotina, sessões de foco, hidratação e evolução em um só lugar. Vamos configurar cada parte com calma. As áreas fora do destaque ficam escuras para você saber exatamente onde olhar.",
                 targetBounds = null, primaryLabel = "Começar",
-                onPrimary = { onboardingStep = "routine_tab"; feedback.play(TempoSoundCue.NAVIGATION, view) },
+                onPrimary = { onboardingStep = "routine_tab" },
                 onSkip = { finishTutorial() }
             )
             "routine_tab" -> TempoTutorialOverlay(
@@ -210,7 +208,7 @@ private fun TempoHome(dao: TempoDao) {
                 title = "Sua rotina.",
                 description = "Aqui você cadastra hábitos e atividades, escolhe os dias da semana e define horários. O Tempo usa esses dados para organizar seus lembretes.",
                 targetBounds = targetBounds["tab_Rotina"], primaryLabel = "Ir para Rotina",
-                onPrimary = { selectedTab = "Rotina"; onboardingStep = "create_habit"; feedback.play(TempoSoundCue.NAVIGATION, view) },
+                onPrimary = { selectedTab = "Rotina"; onboardingStep = "create_habit" },
                 onSkip = { finishTutorial() }
             )
             "create_habit" -> TempoTutorialOverlay(
@@ -222,12 +220,10 @@ private fun TempoHome(dao: TempoDao) {
                 onPrimary = {
                     selectedTab = "Rotina"
                     createActivitySignal += 1
-                    feedback.play(TempoSoundCue.CLICK, view)
                 },
                 onSkip = {
                     selectedTab = "Foco"
                     onboardingStep = "focus_tab"
-                    feedback.play(TempoSoundCue.NAVIGATION, view)
                 }
             )
             "focus_tab" -> TempoTutorialOverlay(
@@ -235,7 +231,7 @@ private fun TempoHome(dao: TempoDao) {
                 title = "Hora de entrar em foco.",
                 description = "Na aba Foco você inicia uma atividade, acompanha o tempo, pausa quando precisar e avança pelos blocos configurados. Seu tempo continua salvo se você sair da tela.",
                 targetBounds = targetBounds["tab_Foco"], primaryLabel = "Próximo",
-                onPrimary = { selectedTab = "Água"; onboardingStep = "water_tab"; feedback.play(TempoSoundCue.NAVIGATION, view) },
+                onPrimary = { selectedTab = "Água"; onboardingStep = "water_tab" },
                 onSkip = { finishTutorial() }
             )
             "water_tab" -> TempoTutorialOverlay(
@@ -243,7 +239,7 @@ private fun TempoHome(dao: TempoDao) {
                 title = "Hidratação também faz parte da rotina.",
                 description = "Na aba Água você registra cada copo, acompanha o total do dia e escolhe lembretes. Agora vamos definir sua meta e o motivo que vai orientar as mensagens.",
                 targetBounds = targetBounds["tab_Água"], primaryLabel = "Configurar água",
-                onPrimary = { selectedTab = "Água"; onboardingStep = "water_setup"; feedback.play(TempoSoundCue.WATER_DROP, view) },
+                onPrimary = { selectedTab = "Água"; onboardingStep = "water_setup" },
                 onSkip = { finishTutorial() }
             )
             "finish" -> TempoTutorialOverlay(
@@ -251,7 +247,7 @@ private fun TempoHome(dao: TempoDao) {
                 title = "Tudo pronto para começar.",
                 description = "Seu objetivo — $userGoal — será usado para adaptar mensagens de incentivo e o lembrete noturno. Você pode alterar os sons e o horário de dormir nas configurações. O Tempo acompanha seu ritmo, sem exigir perfeição.",
                 targetBounds = null, primaryLabel = "Concluir",
-                onPrimary = { finishTutorial(); feedback.play(TempoSoundCue.SUCCESS, view) },
+                onPrimary = { finishTutorial() },
                 onSkip = { finishTutorial() }
             )
         }
