@@ -154,6 +154,7 @@ private fun TempoHome(dao: TempoDao) {
                             onActivitySaved = {
                                 if (onboardingStep == "habit_form") {
                                     feedback.play(TempoSoundCue.SUCCESS, view)
+                                    selectedTab = "Foco"
                                     onboardingStep = "focus_tab"
                                 }
                             },
