@@ -115,7 +115,7 @@ fun TempoTutorialOverlay(
             }
         ) {
             drawContext.canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
-            drawRect(Color(0xD9000000))
+            drawRect(Color(0xB8000000))
             targetBounds?.let { bounds ->
                 val padding = 9.dp.toPx()
                 val left = (bounds.left - padding).coerceAtLeast(0f)
