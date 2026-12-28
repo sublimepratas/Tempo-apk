@@ -10,9 +10,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ActivityEntity::class,
         FocusSegmentEntity::class,
         WaterEntryEntity::class,
-        ActiveRunEntity::class
+        ActiveRunEntity::class,
+        DailyCheckInEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class TempoDatabase : RoomDatabase() {
@@ -41,6 +42,23 @@ abstract class TempoDatabase : RoomDatabase() {
                 db.execSQL(
                     "ALTER TABLE active_run ADD COLUMN currentSegmentIndex INTEGER NOT NULL DEFAULT 0"
                 )
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS daily_checkins (
+                        id TEXT NOT NULL PRIMARY KEY,
+                        activityId INTEGER NOT NULL,
+                        dateKey TEXT NOT NULL,
+                        completed INTEGER NOT NULL,
+                        completedAtEpochMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_daily_checkins_dateKey ON daily_checkins(dateKey)")
             }
         }
     }
