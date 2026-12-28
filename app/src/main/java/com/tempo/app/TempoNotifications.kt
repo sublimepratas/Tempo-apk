@@ -24,7 +24,7 @@ import java.util.concurrent.TimeUnit
 object TempoNotifications {
     const val TASK_CHANNEL = "tempo_tasks"
     const val WATER_CHANNEL = "tempo_water_reminders"
-    const val BEDTIME_CHANNEL = "tempo_bedtime"
+    const val BEDTIME_CHANNEL = "tempo_bedtime_v2"
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -35,7 +35,7 @@ object TempoNotifications {
             manager.createNotificationChannel(NotificationChannel(WATER_CHANNEL, "Lembretes de hidratação", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Lembretes gentis para fazer uma pausa e beber água"
             })
-            manager.createNotificationChannel(NotificationChannel(BEDTIME_CHANNEL, "Desacelerar e descansar", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            manager.createNotificationChannel(NotificationChannel(BEDTIME_CHANNEL, "Desacelerar e descansar", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Mensagens noturnas personalizadas pelo seu objetivo"
             })
         }
@@ -52,7 +52,8 @@ object TempoNotifications {
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(if (channel == BEDTIME_CHANNEL) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(if (channel == BEDTIME_CHANNEL) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_EVENT)
             .setAutoCancel(true)
             .build()
         NotificationManagerCompat.from(context).notify(id, notification)
