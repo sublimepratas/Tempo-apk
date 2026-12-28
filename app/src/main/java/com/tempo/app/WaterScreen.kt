@@ -43,7 +43,7 @@ fun WaterScreen(
     var reminders by remember { mutableStateOf(prefs.getBoolean("reminders", true)) }
     var showSetup by remember { mutableStateOf(false) }
     var setupPage by remember { mutableIntStateOf(0) }
-    var customGoal by remember { mutableStateOf((goalMl / 250).toString()) }
+    var customGoal by remember { mutableStateOf("%.1f".format(java.util.Locale.US, goalMl / 1000.0)) }
     LaunchedEffect(startOnboardingSetup) {
         if (startOnboardingSetup) {
             setupPage = 0
@@ -94,7 +94,7 @@ fun WaterScreen(
                     LinearProgressIndicator(progress = { animatedPercent }, modifier = Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("$percent% da meta", color = colors.onSurfaceVariant, fontSize = 12.sp)
-                        Text("Meta: $goalMl ml", color = colors.onSurfaceVariant, fontSize = 12.sp)
+                        Text("Meta: ${formatLiters(goalMl)}", color = colors.onSurfaceVariant, fontSize = 12.sp)
                     }
                     Text("Você já bebeu $glassesDone copos e faltam $glassesLeft para alcançar sua meta.", color = colors.onSurface, fontSize = 14.sp)
                     if (remaining == 0) {
@@ -187,14 +187,14 @@ fun WaterScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (setupPage == 0) {
-                        Text("Quantos copos de 250 ml você pretende usar como referência para sua meta diária?", color = TempoVisual.muted, fontSize = 13.sp)
+                        Text("Qual é sua meta diária de água? Informe o volume em litros. Você poderá ajustar depois.", color = TempoVisual.muted, fontSize = 13.sp)
                         OutlinedTextField(
                             value = customGoal,
-                            onValueChange = { customGoal = it.filter(Char::isDigit).take(2) },
-                            label = { Text("Quantidade de copos") },
+                            onValueChange = { customGoal = it.filter { ch -> ch.isDigit() || ch == '.' || ch == ',' }.take(5) },
+                            label = { Text("Meta diária (litros)") },
                             singleLine = true
                         )
-                        Text("Isso equivale a ${(customGoal.toIntOrNull()?.coerceIn(1, 30) ?: 8) * 250} ml. Você poderá ajustar depois.", color = TempoVisual.muted, fontSize = 11.sp)
+                        Text("Equivale a ${formatLiters(((customGoal.replace(',', '.').toDoubleOrNull() ?: 2.0) * 1000).toInt().coerceIn(250, 10000))}.", color = TempoVisual.muted, fontSize = 11.sp)
                     } else {
                         Text("O que mais te motiva a beber água?", color = TempoVisual.muted, fontSize = 13.sp)
                         listOf("Mais disposição", "Cuidar da saúde", "Pele mais saudável", "Melhorar meu desempenho nos treinos", "Criar um hábito saudável").forEach { option ->
@@ -215,8 +215,8 @@ fun WaterScreen(
             confirmButton = {
                 Button(onClick = {
                     if (setupPage == 0) {
-                        val cups = customGoal.toIntOrNull()?.coerceIn(1, 30) ?: 8
-                        goalMl = cups * 250
+                        val liters = (customGoal.replace(',', '.').toDoubleOrNull() ?: 2.0).coerceIn(0.25, 10.0)
+                        goalMl = (liters * 1000).toInt()
                         setupPage = 1
                         feedback.play(TempoSoundCue.NAVIGATION, feedbackView)
                     } else {
@@ -237,6 +237,8 @@ fun WaterScreen(
         )
     }
 }
+
+private fun formatLiters(ml: Int): String = "%.2f L".format(java.util.Locale("pt", "BR"), ml / 1000.0).replace(",00", ",0")
 
 private fun motivation(reason: String, glassesLeft: Int, percent: Int): String {
     if (glassesLeft == 0) return "Você chegou à sua meta de hoje. Amanhã tem mais um novo dia."
