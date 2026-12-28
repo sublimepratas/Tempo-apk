@@ -75,6 +75,7 @@ private fun TempoHome(dao: TempoDao) {
     var selectedGoal by remember { mutableStateOf(userGoal) }
     var onboardingStep by remember { mutableStateOf(if (prefs.getBoolean("onboarding_done", false)) "none" else "goal") }
     val targetBounds = remember { mutableStateMapOf<String, Rect>() }
+    var createActivitySignal by remember { mutableIntStateOf(0) }
     val (feedback, view) = rememberTempoFeedback()
     val tabs = listOf("Hoje", "Rotina", "Foco", "Água", "Progresso")
     val activities by dao.observeActivities().collectAsState(initial = emptyList())
@@ -147,6 +148,8 @@ private fun TempoHome(dao: TempoDao) {
                     when (tab) {
                         "Rotina" -> RoutineScreen(
                             dao = dao,
+                            tutorialActive = onboardingStep == "create_habit",
+                            openCreateSignal = createActivitySignal,
                             onCreateHabitOpened = { if (onboardingStep == "create_habit") onboardingStep = "habit_form" },
                             onActivitySaved = {
                                 if (onboardingStep == "habit_form") {
@@ -213,8 +216,12 @@ private fun TempoHome(dao: TempoDao) {
                 stepNumber = 3, totalSteps = 8,
                 title = "Crie seu primeiro hábito.",
                 description = "O botão destacado abre o formulário. Dê um nome, escolha uma categoria, marque os dias e defina o horário. Também é possível dividir uma atividade em blocos de foco e pausas.",
-                targetBounds = targetBounds["create_habit"], primaryLabel = "Continuar",
-                onPrimary = { selectedTab = "Foco"; onboardingStep = "focus_tab"; feedback.play(TempoSoundCue.NAVIGATION, view) },
+                targetBounds = targetBounds["create_habit"], primaryLabel = "Abrir criação",
+                onPrimary = {
+                    selectedTab = "Rotina"
+                    createActivitySignal += 1
+                    feedback.play(TempoSoundCue.CLICK, view)
+                },
                 onSkip = { finishTutorial() }
             )
             "focus_tab" -> TempoTutorialOverlay(
