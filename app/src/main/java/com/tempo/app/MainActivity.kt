@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.room.Room
+import kotlinx.coroutines.launch
 import com.tempo.app.data.TempoDatabase
 import com.tempo.app.data.TempoDao
 import com.tempo.app.data.ActivityEntity
