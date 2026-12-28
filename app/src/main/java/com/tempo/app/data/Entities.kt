@@ -44,3 +44,13 @@ data class ActiveRunEntity(
     val status: String = "RUNNING",
     val currentSegmentIndex: Int = 0
 )
+
+
+@Entity(tableName = "daily_checkins")
+data class DailyCheckInEntity(
+    @PrimaryKey val id: String,
+    val activityId: Long,
+    val dateKey: String,
+    val completed: Boolean = true,
+    val completedAtEpochMillis: Long = System.currentTimeMillis()
+)
