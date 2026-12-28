@@ -28,15 +28,28 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 @Composable
-fun WaterScreen(dao: TempoDao) {
+fun WaterScreen(
+    dao: TempoDao,
+    startOnboardingSetup: Boolean = false,
+    onOnboardingSetupComplete: () -> Unit = {},
+    onOnboardingSetupDismiss: () -> Unit = {}
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("tempo_water", android.content.Context.MODE_PRIVATE) }
-    var goalMl by remember { mutableIntStateOf(prefs.getInt("goal_ml", 2000)) }
-    var glassMl by remember { mutableIntStateOf(prefs.getInt("glass_ml", 250)) }
+    val (feedback, feedbackView) = rememberTempoFeedback()
+    var goalMl by remember { mutableIntStateOf(prefs.getInt("goal_ml", 2000).coerceAtLeast(250)) }
+    var glassMl by remember { mutableIntStateOf(prefs.getInt("glass_ml", 250).coerceAtLeast(100)) }
     var reason by remember { mutableStateOf(prefs.getString("reason", "Mais disposição") ?: "Mais disposição") }
     var reminders by remember { mutableStateOf(prefs.getBoolean("reminders", true)) }
     var showSetup by remember { mutableStateOf(false) }
+    var setupPage by remember { mutableIntStateOf(0) }
     var customGoal by remember { mutableStateOf((goalMl / 250).toString()) }
+    LaunchedEffect(startOnboardingSetup) {
+        if (startOnboardingSetup) {
+            setupPage = 0
+            showSetup = true
+        }
+    }
     val scope = rememberCoroutineScope()
     val today = LocalDate.now()
     val zone = ZoneId.systemDefault()
@@ -100,12 +113,14 @@ fun WaterScreen(dao: TempoDao) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(150, 200, 250, 300, 500).forEach { amount ->
                             FilterChip(selected = glassMl == amount, onClick = {
+                                feedback.play(TempoSoundCue.CLICK, feedbackView)
                                 glassMl = amount
                                 prefs.edit().putInt("glass_ml", amount).apply()
                             }, label = { Text("$amount") })
                         }
                     }
                     Button(onClick = {
+                        feedback.play(TempoSoundCue.WATER_DROP, feedbackView)
                         scope.launch { dao.addWaterEntry(WaterEntryEntity(amountMl = glassMl)) }
                     }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Rounded.Add, null)
@@ -113,6 +128,7 @@ fun WaterScreen(dao: TempoDao) {
                         Text("Registrar 1 copo ($glassMl ml)")
                     }
                     OutlinedButton(onClick = {
+                        feedback.play(TempoSoundCue.WATER_DROP, feedbackView)
                         scope.launch { dao.addWaterEntry(WaterEntryEntity(amountMl = 150)) }
                     }, modifier = Modifier.fillMaxWidth()) { Text("Adicionar 150 ml") }
                 }
@@ -123,7 +139,11 @@ fun WaterScreen(dao: TempoDao) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Sua meta e seus lembretes", color = colors.onSurface, fontSize = 18.sp)
                     Text("Ajuste a meta de acordo com sua rotina. O aplicativo não define uma quantidade universal.", color = colors.onSurfaceVariant, fontSize = 12.sp)
-                    OutlinedButton(onClick = { showSetup = true }, modifier = Modifier.fillMaxWidth()) { Text("Personalizar hidratação") }
+                    OutlinedButton(onClick = {
+                        feedback.play(TempoSoundCue.CLICK, feedbackView)
+                        setupPage = 0
+                        showSetup = true
+                    }, modifier = Modifier.fillMaxWidth()) { Text("Personalizar hidratação") }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Lembretes de água", color = colors.onSurface)
@@ -133,6 +153,7 @@ fun WaterScreen(dao: TempoDao) {
                             reminders = it
                             prefs.edit().putBoolean("reminders", it).apply()
                             TempoNotifications.scheduleWater(context, it)
+                            feedback.play(TempoSoundCue.CLICK, feedbackView)
                         })
                     }
                 }
@@ -153,30 +174,66 @@ fun WaterScreen(dao: TempoDao) {
         AlertDialog(
             containerColor = Color(0xFF17271D),
             shape = RoundedCornerShape(26.dp),
-            onDismissRequest = { showSetup = false },
-            title = { Text("Personalize sua hidratação") },
+            onDismissRequest = {
+                showSetup = false
+                if (startOnboardingSetup) onOnboardingSetupDismiss()
+            },
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(if (setupPage == 0) "Sua meta de água" else "Seu motivo", color = TempoVisual.text)
+                    Text(if (setupPage == 0) "GUIA DO TEMPO • 6 DE 8" else "GUIA DO TEMPO • 7 DE 8", color = TempoVisual.accent, fontSize = 9.sp, letterSpacing = 1.2.sp)
+                }
+            },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Quantos copos de 250 ml você quer usar como meta diária?")
-                    OutlinedTextField(value = customGoal, onValueChange = { customGoal = it.filter(Char::isDigit).take(2) }, label = { Text("Quantidade de copos") }, singleLine = true)
-                    Text("O que mais te motiva?", fontSize = 13.sp)
-                    listOf("Mais disposição", "Cuidar da saúde", "Pele mais saudável", "Melhorar meu desempenho nos treinos", "Criar um hábito saudável").forEach { option ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = reason == option, onClick = { reason = option })
-                            Text(option, fontSize = 13.sp)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (setupPage == 0) {
+                        Text("Quantos copos de 250 ml você pretende usar como referência para sua meta diária?", color = TempoVisual.muted, fontSize = 13.sp)
+                        OutlinedTextField(
+                            value = customGoal,
+                            onValueChange = { customGoal = it.filter(Char::isDigit).take(2) },
+                            label = { Text("Quantidade de copos") },
+                            singleLine = true
+                        )
+                        Text("Isso equivale a ${(customGoal.toIntOrNull()?.coerceIn(1, 30) ?: 8) * 250} ml. Você poderá ajustar depois.", color = TempoVisual.muted, fontSize = 11.sp)
+                    } else {
+                        Text("O que mais te motiva a beber água?", color = TempoVisual.muted, fontSize = 13.sp)
+                        listOf("Mais disposição", "Cuidar da saúde", "Pele mais saudável", "Melhorar meu desempenho nos treinos", "Criar um hábito saudável").forEach { option ->
+                            Surface(
+                                onClick = { reason = option; feedback.play(TempoSoundCue.WATER_DROP, feedbackView) },
+                                color = if (reason == option) Color(0xFF294630) else Color.Transparent,
+                                shape = RoundedCornerShape(13.dp)
+                            ) {
+                                Row(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    RadioButton(selected = reason == option, onClick = { reason = option; feedback.play(TempoSoundCue.WATER_DROP, feedbackView) })
+                                    Text(option, color = TempoVisual.text, fontSize = 12.sp)
+                                }
+                            }
                         }
                     }
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val cups = customGoal.toIntOrNull()?.coerceIn(1, 30) ?: 8
-                    goalMl = cups * 250
-                    prefs.edit().putInt("goal_ml", goalMl).putString("reason", reason).apply()
-                    showSetup = false
-                }) { Text("Salvar") }
+                Button(onClick = {
+                    if (setupPage == 0) {
+                        val cups = customGoal.toIntOrNull()?.coerceIn(1, 30) ?: 8
+                        goalMl = cups * 250
+                        setupPage = 1
+                        feedback.play(TempoSoundCue.NAVIGATION, feedbackView)
+                    } else {
+                        prefs.edit().putInt("goal_ml", goalMl).putString("reason", reason).apply()
+                        showSetup = false
+                        feedback.play(TempoSoundCue.SUCCESS, feedbackView)
+                        if (startOnboardingSetup) onOnboardingSetupComplete()
+                    }
+                }) { Text(if (setupPage == 0) "Continuar" else "Concluir") }
             },
-            dismissButton = { TextButton(onClick = { showSetup = false }) { Text("Cancelar") } }
+            dismissButton = {
+                TextButton(onClick = {
+                    showSetup = false
+                    feedback.play(TempoSoundCue.BACK, feedbackView)
+                    if (startOnboardingSetup) onOnboardingSetupDismiss()
+                }) { Text("Cancelar") }
+            }
         )
     }
 }
