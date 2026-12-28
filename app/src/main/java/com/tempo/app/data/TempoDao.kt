@@ -26,6 +26,15 @@ interface TempoDao {
     @Insert
     suspend fun addWaterEntry(entry: WaterEntryEntity)
 
+    @Query("SELECT * FROM daily_checkins WHERE dateKey = :dateKey")
+    fun observeDailyCheckIns(dateKey: String): Flow<List<DailyCheckInEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveDailyCheckIn(checkIn: DailyCheckInEntity)
+
+    @Query("DELETE FROM daily_checkins WHERE id = :checkInId")
+    suspend fun deleteDailyCheckIn(checkInId: String)
+
     @Query("SELECT * FROM active_run WHERE id = 1")
     fun observeActiveRun(): Flow<ActiveRunEntity?>
 
