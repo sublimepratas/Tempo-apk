@@ -209,7 +209,8 @@ private fun TempoHome(dao: TempoDao) {
                 description = "Aqui você cadastra hábitos e atividades, escolhe os dias da semana e define horários. O Tempo usa esses dados para organizar seus lembretes.",
                 targetBounds = targetBounds["tab_Rotina"], primaryLabel = "Ir para Rotina",
                 onPrimary = { selectedTab = "Rotina"; onboardingStep = "create_habit" },
-                onSkip = { finishTutorial() }
+                onSkip = { finishTutorial() },
+                onTargetClick = { selectedTab = "Rotina"; onboardingStep = "create_habit" }
             )
             "create_habit" -> TempoTutorialOverlay(
                 stepNumber = 3, totalSteps = 8,
@@ -224,7 +225,8 @@ private fun TempoHome(dao: TempoDao) {
                 onSkip = {
                     selectedTab = "Foco"
                     onboardingStep = "focus_tab"
-                }
+                },
+                onTargetClick = { selectedTab = "Rotina"; createActivitySignal += 1 }
             )
             "focus_tab" -> TempoTutorialOverlay(
                 stepNumber = 4, totalSteps = 8,
@@ -232,7 +234,8 @@ private fun TempoHome(dao: TempoDao) {
                 description = "Na aba Foco você inicia uma atividade, acompanha o tempo, pausa quando precisar e avança pelos blocos configurados. Seu tempo continua salvo se você sair da tela.",
                 targetBounds = targetBounds["tab_Foco"], primaryLabel = "Próximo",
                 onPrimary = { selectedTab = "Água"; onboardingStep = "water_tab" },
-                onSkip = { finishTutorial() }
+                onSkip = { finishTutorial() },
+                onTargetClick = { selectedTab = "Foco" }
             )
             "water_tab" -> TempoTutorialOverlay(
                 stepNumber = 5, totalSteps = 8,
@@ -240,7 +243,8 @@ private fun TempoHome(dao: TempoDao) {
                 description = "Na aba Água você registra cada copo, acompanha o total do dia e escolhe lembretes. Agora vamos definir sua meta e o motivo que vai orientar as mensagens.",
                 targetBounds = targetBounds["tab_Água"], primaryLabel = "Configurar água",
                 onPrimary = { selectedTab = "Água"; onboardingStep = "water_setup" },
-                onSkip = { finishTutorial() }
+                onSkip = { finishTutorial() },
+                onTargetClick = { selectedTab = "Água"; onboardingStep = "water_setup" }
             )
             "finish" -> TempoTutorialOverlay(
                 stepNumber = 8, totalSteps = 8,
