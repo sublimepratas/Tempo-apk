@@ -358,14 +358,21 @@ private fun ActivityEditorDialog(
                         OutlinedTextField(title, { title = it }, label = { Text("Nome da atividade") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(category, { category = it }, label = { Text("Categoria") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Text("Dias da semana", style = MaterialTheme.typography.labelMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            weekDays.forEach { (day, label) ->
-                                val chosen = selectedDays.contains(day)
-                                FilterChip(
-                                    selected = chosen,
-                                    onClick = { feedback.play(TempoSoundCue.CLICK, feedbackView); if (chosen) selectedDays.remove(day) else selectedDays.add(day) },
-                                    label = { Text(label, fontSize = 10.sp) }
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            weekDays.chunked(4).forEach { dayRow ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    dayRow.forEach { (day, label) ->
+                                        val chosen = selectedDays.contains(day)
+                                        FilterChip(
+                                            selected = chosen,
+                                            onClick = {
+                                                feedback.play(TempoSoundCue.CLICK, feedbackView)
+                                                if (chosen) selectedDays.remove(day) else selectedDays.add(day)
+                                            },
+                                            label = { Text(label, fontSize = 10.sp) }
+                                        )
+                                    }
+                                }
                             }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
