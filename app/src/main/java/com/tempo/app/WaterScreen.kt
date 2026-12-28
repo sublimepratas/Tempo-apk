@@ -1,5 +1,6 @@
 package com.tempo.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -11,9 +12,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import com.tempo.app.data.TempoDao
+import com.tempo.app.ui.TempoBackgroundBrush
+import com.tempo.app.ui.TempoPhotoHero
+import com.tempo.app.ui.TempoVisual
+import com.tempo.app.ui.TempoEyebrow
 import com.tempo.app.data.WaterEntryEntity
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -43,14 +49,21 @@ fun WaterScreen(dao: TempoDao) {
     val colors = MaterialTheme.colorScheme
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().background(TempoBackgroundBrush),
         contentPadding = PaddingValues(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Column {
-                Text("Hidratação", fontSize = 28.sp, color = colors.onBackground)
-                Text("Pequenos goles também contam.", color = colors.onSurfaceVariant, fontSize = 13.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TempoPhotoHero(
+                    title = "Cuide do seu ritmo.",
+                    subtitle = "Pequenos goles também contam. Um hábito de cada vez.",
+                    modifier = Modifier.fillMaxWidth().height(205.dp),
+                    imageUrl = TempoVisual.photo,
+                    eyebrow = "HIDRATAÇÃO CONSCIENTE"
+                )
+                TempoEyebrow("SEU CUIDADO DIÁRIO")
+                Text("Hidratação", fontSize = 20.sp, color = TempoVisual.text)
             }
         }
         item {
@@ -135,6 +148,8 @@ fun WaterScreen(dao: TempoDao) {
 
     if (showSetup) {
         AlertDialog(
+            containerColor = Color(0xFF17271D),
+            shape = RoundedCornerShape(26.dp),
             onDismissRequest = { showSetup = false },
             title = { Text("Personalize sua hidratação") },
             text = {
