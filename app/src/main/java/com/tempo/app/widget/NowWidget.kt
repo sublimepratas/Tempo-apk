@@ -1,6 +1,7 @@
 package com.tempo.app.widget
 
 import android.content.Context
+import android.content.Intent
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.action.clickable
@@ -24,7 +25,7 @@ class NowWidget : GlanceAppWidget() {
             Column(
                 modifier = GlanceModifier.fillMaxSize()
                     .background(ColorProvider(Color(0xFF102117)))
-                    .clickable(actionStartActivity<MainActivity>())
+                    .clickable(actionStartActivity(Intent(context, MainActivity::class.java)))
                     .padding(16.dp),
                 verticalAlignment = Alignment.Vertical.CenterVertically
             ) {
