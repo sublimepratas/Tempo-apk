@@ -237,7 +237,7 @@ private fun TempoHome(dao: TempoDao) {
             "focus_tab" -> TempoTutorialOverlay(
                 stepNumber = 4, totalSteps = 8,
                 title = "Hora de entrar em foco.",
-                description = "Na aba Foco você inicia uma atividade, acompanha o tempo, pausa quando precisar e avança pelos blocos configurados. Seu tempo continua salvo se você sair da tela.",
+                description = "As sessões de foco dividem uma atividade em blocos de concentração e pausas. Para usá-las, ative “Usar sessões de foco” ao criar uma atividade na aba Rotina e configure quantas sessões deseja. Se você ainda não criou nenhuma, tudo bem: verá a mensagem “Suas sessões vão aparecer aqui”. Esta área continuará disponível até você configurar a primeira sessão.",
                 targetBounds = targetBounds["tab_Foco"], primaryLabel = "Próximo",
                 onPrimary = { selectedTab = "Água"; onboardingStep = "water_tab" },
                 onSkip = { finishTutorial() },
@@ -471,7 +471,7 @@ private fun TodayScreen(
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(activity.title, color = TempoVisual.text, fontWeight = FontWeight.SemiBold)
-                            Text(activity.category + " · " + activity.durationMinutes + " min", color = TempoVisual.muted, fontSize = 11.sp)
+                            Text(if (activity.useFocusSessions) activity.category + " · " + activity.durationMinutes + " min de foco" else activity.category, color = TempoVisual.muted, fontSize = 11.sp)
                         }
                         Text("%02d:%02d".format(activity.startMinuteOfDay / 60, activity.startMinuteOfDay % 60), color = TempoVisual.accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                     }
