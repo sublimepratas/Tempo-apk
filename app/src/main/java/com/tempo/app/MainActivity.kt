@@ -2,6 +2,9 @@ package com.tempo.app
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -77,6 +80,7 @@ private fun TempoHome(dao: TempoDao) {
     var sounds by remember { mutableStateOf(prefs.getBoolean("sounds", true)) }
     var bedtimeReminder by remember { mutableStateOf(prefs.getBoolean("bedtime_reminder", true)) }
     var bedtimeHour by remember { mutableIntStateOf(prefs.getInt("bedtime_hour", 22).coerceIn(18, 23)) }
+    var overlayPermissionCheck by remember { mutableIntStateOf(0) }
     var userGoal by remember { mutableStateOf(prefs.getString("user_goal", tempoGoalOptions.first()) ?: tempoGoalOptions.first()) }
     var selectedGoal by remember { mutableStateOf(userGoal) }
     var onboardingStep by remember { mutableStateOf(if (prefs.getBoolean("onboarding_done", false)) "none" else "goal") }
@@ -257,10 +261,47 @@ private fun TempoHome(dao: TempoDao) {
                 onSkip = { finishTutorial() },
                 onTargetClick = { selectedTab = "Água"; onboardingStep = "water_setup" }
             )
+            "sleep_setup" -> TempoSleepSetupDialog(
+                enabled = bedtimeReminder,
+                hour = bedtimeHour,
+                onEnabledChange = { bedtimeReminder = it },
+                onHourChange = { bedtimeHour = it },
+                onContinue = {
+                    prefs.edit()
+                        .putBoolean("bedtime_reminder", bedtimeReminder)
+                        .putInt("bedtime_hour", bedtimeHour)
+                        .apply()
+                    TempoNotifications.scheduleBedtime(context, bedtimeReminder, bedtimeHour)
+                    onboardingStep = "overlay_permission"
+                },
+                onSkip = { onboardingStep = "overlay_permission" }
+            )
+            "overlay_permission" -> {
+                val hasOverlayPermission = remember(overlayPermissionCheck) {
+                    Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)
+                }
+                TempoOverlayPermissionDialog(
+                    granted = hasOverlayPermission,
+                    onOpenSettings = {
+                        if (Build.VERSION.SDK_INT >= 23) {
+                            val intent = Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:${context.packageName}")
+                            )
+                            context.startActivity(intent)
+                        } else {
+                            overlayPermissionCheck++
+                        }
+                    },
+                    onCheckAgain = { overlayPermissionCheck++ },
+                    onContinue = { onboardingStep = "finish" },
+                    onSkip = { onboardingStep = "finish" }
+                )
+            }
             "finish" -> TempoTutorialOverlay(
-                stepNumber = 8, totalSteps = 8,
+                stepNumber = 9, totalSteps = 9,
                 title = "Tudo pronto para começar.",
-                description = "Seu objetivo — $userGoal — será usado para adaptar mensagens de incentivo e o lembrete noturno. Você pode alterar os sons e o horário de dormir nas configurações. O Tempo acompanha seu ritmo, sem exigir perfeição.",
+                description = "Seu objetivo — $userGoal — será usado para adaptar mensagens de incentivo e o lembrete noturno. Você pode alterar o horário de dormir nas configurações. O Tempo acompanha seu ritmo, sem exigir perfeição.",
                 targetBounds = null, primaryLabel = "Concluir",
                 onPrimary = { finishTutorial() },
                 onSkip = { finishTutorial() }
@@ -329,6 +370,120 @@ private fun TempoHome(dao: TempoDao) {
             }
         )
     }
+}
+
+@Composable
+private fun TempoSleepSetupDialog(
+    enabled: Boolean,
+    hour: Int,
+    onEnabledChange: (Boolean) -> Unit,
+    onHourChange: (Int) -> Unit,
+    onContinue: () -> Unit,
+    onSkip: () -> Unit
+) {
+    val (feedback, feedbackView) = rememberTempoFeedback()
+    AlertDialog(
+        onDismissRequest = {},
+        containerColor = Color(0xFF17271D),
+        shape = RoundedCornerShape(26.dp),
+        title = { Text("Vamos configurar seu descanso 🌙", color = TempoVisual.text, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("Escolha um horário para o Tempo lembrar você de desacelerar. A mensagem será adaptada ao seu objetivo.", color = TempoVisual.muted, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Lembrete de boa noite", color = TempoVisual.text)
+                        Text("Notificação diária no horário escolhido.", color = TempoVisual.muted, fontSize = 11.sp)
+                    }
+                    Switch(checked = enabled, onCheckedChange = onEnabledChange)
+                }
+                if (enabled) {
+                    Text("Horário: %02d:00".format(hour), color = TempoVisual.text, fontWeight = FontWeight.SemiBold)
+                    Slider(
+                        value = hour.toFloat(),
+                        onValueChange = { onHourChange(it.toInt().coerceIn(18, 23)) },
+                        valueRange = 18f..23f,
+                        steps = 4
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("18:00", color = TempoVisual.muted, fontSize = 10.sp)
+                        Text("23:00", color = TempoVisual.muted, fontSize = 10.sp)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { feedback.play(TempoSoundCue.SUCCESS, feedbackView); onContinue() }) {
+                Text("Continuar")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { feedback.play(TempoSoundCue.BACK, feedbackView); onSkip() }) {
+                Text("Configurar depois", color = TempoVisual.muted)
+            }
+        }
+    )
+}
+
+@Composable
+private fun TempoOverlayPermissionDialog(
+    granted: Boolean,
+    onOpenSettings: () -> Unit,
+    onCheckAgain: () -> Unit,
+    onContinue: () -> Unit,
+    onSkip: () -> Unit
+) {
+    val (feedback, feedbackView) = rememberTempoFeedback()
+    AlertDialog(
+        onDismissRequest = {},
+        containerColor = Color(0xFF17271D),
+        shape = RoundedCornerShape(26.dp),
+        title = { Text("Ative os avisos flutuantes", color = TempoVisual.text, fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    "Para permitir que o Tempo mostre um pequeno aviso flutuante sobre outros aplicativos, abra a configuração especial abaixo e autorize “Exibir sobre outros apps”.",
+                    color = TempoVisual.muted, fontSize = 13.sp
+                )
+                Surface(
+                    color = if (granted) Color(0xFF294630) else Color(0xFF26352B),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(
+                        if (granted) "✓ Permissão concedida" else "Permissão ainda não concedida",
+                        color = if (granted) TempoVisual.accent else TempoVisual.text,
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        fontSize = 12.sp
+                    )
+                }
+                Text(
+                    "Você pode continuar sem autorizar. Os lembretes normais continuam funcionando como notificações do Android.",
+                    color = TempoVisual.muted, fontSize = 11.sp
+                )
+            }
+        },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                Button(onClick = {
+                    feedback.play(TempoSoundCue.NAVIGATION, feedbackView)
+                    if (granted) onContinue() else onOpenSettings()
+                }) {
+                    Text(if (granted) "Continuar" else "Abrir configurações")
+                }
+                if (!granted) {
+                    TextButton(onClick = {
+                        feedback.play(TempoSoundCue.CLICK, feedbackView)
+                        onCheckAgain()
+                    }) { Text("Já ativei, verificar", color = TempoVisual.accent) }
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { feedback.play(TempoSoundCue.BACK, feedbackView); onSkip() }) {
+                Text("Agora não", color = TempoVisual.muted)
+            }
+        }
+    )
 }
 
 @Composable
