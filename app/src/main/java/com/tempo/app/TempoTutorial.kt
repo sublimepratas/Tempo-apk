@@ -1,6 +1,7 @@
 package com.tempo.app
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -14,6 +15,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -85,7 +87,8 @@ fun TempoTutorialOverlay(
     primaryLabel: String,
     secondaryLabel: String = "Pular tutorial",
     onPrimary: () -> Unit,
-    onSkip: () -> Unit
+    onSkip: () -> Unit,
+    onTargetClick: () -> Unit = {}
 ) {
     val (feedback, feedbackView) = rememberTempoFeedback()
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -101,7 +104,16 @@ fun TempoTutorialOverlay(
             else -> (targetBounds.top - estimatedCardHeight - margin).coerceAtLeast(margin)
         }
 
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(
+            Modifier.fillMaxSize().pointerInput(targetBounds) {
+                detectTapGestures { tap ->
+                    if (targetBounds?.contains(tap) == true) {
+                        feedback.play(TempoSoundCue.NAVIGATION, feedbackView)
+                        onTargetClick()
+                    }
+                }
+            }
+        ) {
             drawContext.canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint())
             drawRect(Color(0xD9000000))
             targetBounds?.let { bounds ->
