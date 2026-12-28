@@ -1,5 +1,6 @@
 package com.tempo.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -26,6 +27,10 @@ import androidx.compose.ui.platform.LocalContext
 import com.tempo.app.data.ActivityEntity
 import com.tempo.app.data.FocusSegmentEntity
 import com.tempo.app.data.TempoDao
+import com.tempo.app.ui.TempoBackgroundBrush
+import com.tempo.app.ui.TempoPhotoHero
+import com.tempo.app.ui.TempoVisual
+import com.tempo.app.ui.TempoEyebrow
 import kotlinx.coroutines.launch
 
 private val weekDays = listOf(
@@ -47,18 +52,27 @@ fun RoutineScreen(dao: TempoDao) {
     val colors = MaterialTheme.colorScheme
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().background(TempoBackgroundBrush),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Minha rotina", color = colors.onBackground, fontSize = 26.sp)
-                    Text("Organize seus horários do seu jeito.", color = colors.onSurfaceVariant, fontSize = 13.sp)
-                }
-                FilledIconButton(onClick = { editing = null; showEditor = true }) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Adicionar atividade")
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TempoPhotoHero(
+                    title = "Sua rotina.",
+                    subtitle = "Organize seus horários e respeite seu próprio ritmo.",
+                    modifier = Modifier.fillMaxWidth().height(205.dp),
+                    imageUrl = TempoVisual.photoForest,
+                    eyebrow = "PLANEJAMENTO CONSCIENTE"
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        TempoEyebrow("SEU PLANEJAMENTO")
+                        Text("Atividades e hábitos", color = TempoVisual.text, fontSize = 19.sp)
+                    }
+                    FilledIconButton(onClick = { editing = null; showEditor = true }) {
+                        Icon(Icons.Rounded.Add, contentDescription = "Adicionar atividade")
+                    }
                 }
             }
         }
@@ -149,6 +163,7 @@ fun RoutineScreen(dao: TempoDao) {
 
     pendingDelete?.let { activity ->
         AlertDialog(
+            containerColor = Color(0xFF17271D), shape = RoundedCornerShape(26.dp),
             onDismissRequest = { pendingDelete = null },
             title = { Text("Excluir atividade?") },
             text = { Text("${activity.title} será removida da sua rotina.") },
