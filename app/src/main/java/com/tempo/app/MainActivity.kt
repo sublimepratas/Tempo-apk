@@ -68,71 +68,179 @@ private fun TempoHome(dao: TempoDao) {
     var showSettings by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("tempo_preferences", android.content.Context.MODE_PRIVATE) }
-    var sounds by remember { mutableStateOf(prefs.getBoolean("sounds", false)) }
+    var sounds by remember { mutableStateOf(prefs.getBoolean("sounds", true)) }
+    var bedtimeReminder by remember { mutableStateOf(prefs.getBoolean("bedtime_reminder", true)) }
+    var bedtimeHour by remember { mutableIntStateOf(prefs.getInt("bedtime_hour", 22).coerceIn(18, 23)) }
+    var userGoal by remember { mutableStateOf(prefs.getString("user_goal", tempoGoalOptions.first()) ?: tempoGoalOptions.first()) }
+    var selectedGoal by remember { mutableStateOf(userGoal) }
+    var onboardingStep by remember { mutableStateOf(if (prefs.getBoolean("onboarding_done", false)) "none" else "goal") }
+    val targetBounds = remember { mutableStateMapOf<String, Rect>() }
     val (feedback, view) = rememberTempoFeedback()
     val tabs = listOf("Hoje", "Rotina", "Foco", "Água", "Progresso")
     val activities by dao.observeActivities().collectAsState(initial = emptyList())
 
-    Scaffold(
-        containerColor = TempoVisual.background,
-        bottomBar = {
-            Surface(color = Color(0xF20B1710), tonalElevation = 0.dp, shadowElevation = 16.dp) {
-                Row(
-                    Modifier.fillMaxWidth().navigationBarsPadding().height(72.dp).padding(horizontal = 5.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    tabs.forEach { tab ->
-                        val icon = when (tab) {
-                            "Hoje" -> Icons.Rounded.Home
-                            "Rotina" -> Icons.Rounded.CalendarMonth
-                            "Foco" -> Icons.Rounded.PlayCircle
-                            "Água" -> Icons.Rounded.WaterDrop
-                            else -> Icons.Rounded.Insights
-                        }
-                        val selected = selectedTab == tab
-                        if (tab == "Foco") {
-                            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                                Surface(
-                                    onClick = { feedback.tap(view, sounds); selectedTab = tab },
-                                    shape = CircleShape, color = Color.Transparent,
-                                    modifier = Modifier.size(54.dp), shadowElevation = 10.dp
-                                ) {
-                                    Box(Modifier.background(Brush.linearGradient(listOf(TempoVisual.accentBright, Color(0xFF6BD27A)))), contentAlignment = Alignment.Center) {
-                                        Icon(icon, null, tint = Color(0xFF102014), modifier = Modifier.size(28.dp))
+    fun finishTutorial() {
+        prefs.edit().putBoolean("onboarding_done", true).apply()
+        onboardingStep = "none"
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = TempoVisual.background,
+            bottomBar = {
+                Surface(color = Color(0xF20B1710), tonalElevation = 0.dp, shadowElevation = 16.dp) {
+                    Row(
+                        Modifier.fillMaxWidth().navigationBarsPadding().height(72.dp).padding(horizontal = 5.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        tabs.forEach { tab ->
+                            val icon = when (tab) {
+                                "Hoje" -> Icons.Rounded.Home
+                                "Rotina" -> Icons.Rounded.CalendarMonth
+                                "Foco" -> Icons.Rounded.PlayCircle
+                                "Água" -> Icons.Rounded.WaterDrop
+                                else -> Icons.Rounded.Insights
+                            }
+                            val selected = selectedTab == tab
+                            if (tab == "Foco") {
+                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                                    Surface(
+                                        onClick = { feedback.play(TempoSoundCue.FOCUS, view); selectedTab = tab },
+                                        shape = CircleShape, color = Color.Transparent,
+                                        modifier = Modifier.size(54.dp).onGloballyPositioned {
+                                            targetBounds["tab_Foco"] = it.boundsInRoot()
+                                        }, shadowElevation = 10.dp
+                                    ) {
+                                        Box(Modifier.background(Brush.linearGradient(listOf(TempoVisual.accentBright, Color(0xFF6BD27A)))), contentAlignment = Alignment.Center) {
+                                            Icon(icon, null, tint = Color(0xFF102014), modifier = Modifier.size(28.dp))
+                                        }
                                     }
                                 }
-                            }
-                        } else {
-                            Column(
-                                Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { feedback.tap(view, sounds); selectedTab = tab }.padding(vertical = 5.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
-                            ) {
-                                Icon(icon, contentDescription = tab, tint = if (selected) TempoVisual.accent else Color(0xFF809287), modifier = Modifier.size(21.dp))
-                                Spacer(Modifier.height(3.dp))
-                                Text(tab, color = if (selected) TempoVisual.accent else Color(0xFF809287), fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                            } else {
+                                Column(
+                                    Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                                        .onGloballyPositioned { targetBounds["tab_$tab"] = it.boundsInRoot() }
+                                        .clickable {
+                                            feedback.play(TempoSoundCue.NAVIGATION, view)
+                                            selectedTab = tab
+                                        }.padding(vertical = 5.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Icon(icon, contentDescription = tab, tint = if (selected) TempoVisual.accent else Color(0xFF809287), modifier = Modifier.size(21.dp))
+                                    Spacer(Modifier.height(3.dp))
+                                    Text(tab, color = if (selected) TempoVisual.accent else Color(0xFF809287), fontSize = 9.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-    ) { padding ->
-        TempoScreenBackground(Modifier.padding(padding)) {
-            AnimatedContent(
-                targetState = selectedTab,
-                transitionSpec = { (fadeIn() + slideInVertically { it / 18 }) togetherWith (fadeOut() + slideOutVertically { -it / 24 }) },
-                label = "tempo-tab-transition"
-            ) { tab ->
-                when (tab) {
-                    "Rotina" -> RoutineScreen(dao)
-                    "Foco" -> ExecutionScreen(dao)
-                    "Água" -> WaterScreen(dao)
-                    "Progresso" -> TempoProgressScreen(dao)
-                    else -> TodayScreen(activities, { selectedTab = "Rotina" }, { selectedTab = "Foco" }, { selectedTab = "Água" }, { showSettings = true })
+        ) { padding ->
+            TempoScreenBackground(Modifier.padding(padding)) {
+                AnimatedContent(
+                    targetState = selectedTab,
+                    transitionSpec = { (fadeIn() + slideInVertically { it / 18 }) togetherWith (fadeOut() + slideOutVertically { -it / 24 }) },
+                    label = "tempo-tab-transition"
+                ) { tab ->
+                    when (tab) {
+                        "Rotina" -> RoutineScreen(
+                            dao = dao,
+                            onCreateHabitOpened = { if (onboardingStep == "create_habit") onboardingStep = "habit_form" },
+                            onActivitySaved = {
+                                if (onboardingStep == "habit_form") {
+                                    feedback.play(TempoSoundCue.SUCCESS, view)
+                                    onboardingStep = "focus_tab"
+                                }
+                            },
+                            onCreateTargetBounds = { targetBounds["create_habit"] = it },
+                            onTutorialCreateDismissed = { if (onboardingStep == "habit_form") onboardingStep = "create_habit" }
+                        )
+                        "Foco" -> ExecutionScreen(dao)
+                        "Água" -> WaterScreen(
+                            dao = dao,
+                            startOnboardingSetup = onboardingStep == "water_setup",
+                            onOnboardingSetupComplete = {
+                                onboardingStep = "finish"
+                                feedback.play(TempoSoundCue.SUCCESS, view)
+                            },
+                            onOnboardingSetupDismiss = { if (onboardingStep == "water_setup") onboardingStep = "water_tab" }
+                        )
+                        "Progresso" -> TempoProgressScreen(dao)
+                        else -> TodayScreen(
+                            activities,
+                            { feedback.play(TempoSoundCue.NAVIGATION, view); selectedTab = "Rotina" },
+                            { feedback.play(TempoSoundCue.FOCUS, view); selectedTab = "Foco" },
+                            { feedback.play(TempoSoundCue.WATER_DROP, view); selectedTab = "Água" },
+                            { showSettings = true },
+                            feedback,
+                            view
+                        )
+                    }
                 }
             }
+        }
+
+        when (onboardingStep) {
+            "goal" -> TempoGoalDialog(
+                selectedGoal = selectedGoal,
+                onGoalSelected = { selectedGoal = it },
+                onContinue = {
+                    userGoal = selectedGoal
+                    prefs.edit().putString("user_goal", selectedGoal).apply()
+                    onboardingStep = "intro"
+                    feedback.play(TempoSoundCue.SUCCESS, view)
+                }
+            )
+            "intro" -> TempoTutorialOverlay(
+                stepNumber = 1, totalSteps = 8,
+                title = "Seu tempo começa aqui.",
+                description = "O Tempo reúne sua rotina, sessões de foco, hidratação e evolução em um só lugar. Vamos configurar cada parte com calma. As áreas fora do destaque ficam escuras para você saber exatamente onde olhar.",
+                targetBounds = null, primaryLabel = "Começar",
+                onPrimary = { onboardingStep = "routine_tab"; feedback.play(TempoSoundCue.NAVIGATION, view) },
+                onSkip = { finishTutorial() }
+            )
+            "routine_tab" -> TempoTutorialOverlay(
+                stepNumber = 2, totalSteps = 8,
+                title = "Sua rotina.",
+                description = "Aqui você cadastra hábitos e atividades, escolhe os dias da semana e define horários. O Tempo usa esses dados para organizar seus lembretes.",
+                targetBounds = targetBounds["tab_Rotina"], primaryLabel = "Ir para Rotina",
+                onPrimary = { selectedTab = "Rotina"; onboardingStep = "create_habit"; feedback.play(TempoSoundCue.NAVIGATION, view) },
+                onSkip = { finishTutorial() }
+            )
+            "create_habit" -> TempoTutorialOverlay(
+                stepNumber = 3, totalSteps = 8,
+                title = "Crie seu primeiro hábito.",
+                description = "O botão destacado abre o formulário. Dê um nome, escolha uma categoria, marque os dias e defina o horário. Também é possível dividir uma atividade em blocos de foco e pausas.",
+                targetBounds = targetBounds["create_habit"], primaryLabel = "Continuar",
+                onPrimary = { selectedTab = "Foco"; onboardingStep = "focus_tab"; feedback.play(TempoSoundCue.NAVIGATION, view) },
+                onSkip = { finishTutorial() }
+            )
+            "focus_tab" -> TempoTutorialOverlay(
+                stepNumber = 4, totalSteps = 8,
+                title = "Hora de entrar em foco.",
+                description = "Na aba Foco você inicia uma atividade, acompanha o tempo, pausa quando precisar e avança pelos blocos configurados. Seu tempo continua salvo se você sair da tela.",
+                targetBounds = targetBounds["tab_Foco"], primaryLabel = "Próximo",
+                onPrimary = { selectedTab = "Água"; onboardingStep = "water_tab"; feedback.play(TempoSoundCue.NAVIGATION, view) },
+                onSkip = { finishTutorial() }
+            )
+            "water_tab" -> TempoTutorialOverlay(
+                stepNumber = 5, totalSteps = 8,
+                title = "Hidratação também faz parte da rotina.",
+                description = "Na aba Água você registra cada copo, acompanha o total do dia e escolhe lembretes. Agora vamos definir sua meta e o motivo que vai orientar as mensagens.",
+                targetBounds = targetBounds["tab_Água"], primaryLabel = "Configurar água",
+                onPrimary = { selectedTab = "Água"; onboardingStep = "water_setup"; feedback.play(TempoSoundCue.WATER_DROP, view) },
+                onSkip = { finishTutorial() }
+            )
+            "finish" -> TempoTutorialOverlay(
+                stepNumber = 8, totalSteps = 8,
+                title = "Tudo pronto para começar.",
+                description = "Seu objetivo — $userGoal — será usado para adaptar mensagens de incentivo e o lembrete noturno. Você pode alterar os sons e o horário de dormir nas configurações. O Tempo acompanha seu ritmo, sem exigir perfeição.",
+                targetBounds = null, primaryLabel = "Concluir",
+                onPrimary = { finishTutorial(); feedback.play(TempoSoundCue.SUCCESS, view) },
+                onSkip = { finishTutorial() }
+            )
         }
     }
 
@@ -142,23 +250,59 @@ private fun TempoHome(dao: TempoDao) {
             containerColor = Color(0xFF17271D), shape = RoundedCornerShape(26.dp),
             title = { Text("Seu espaço", color = TempoVisual.text, fontWeight = FontWeight.Bold) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
                     Text("Ajustes do Tempo", color = TempoVisual.muted, fontSize = 12.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Sons sutis", color = TempoVisual.text)
-                            Text("Pequenos sinais sonoros ao interagir.", color = TempoVisual.muted, fontSize = 11.sp)
+                            Text("Efeitos sonoros", color = TempoVisual.text)
+                            Text("Gotas, toques, transições e confirmações.", color = TempoVisual.muted, fontSize = 11.sp)
                         }
                         Switch(checked = sounds, onCheckedChange = {
                             sounds = it
                             prefs.edit().putBoolean("sounds", it).apply()
-                            feedback.tap(view, it)
+                            if (it) feedback.play(TempoSoundCue.SUCCESS, view)
                         })
                     }
-                    Text("O Tempo mantém seus dados salvos localmente neste aparelho.", color = TempoVisual.muted, fontSize = 11.sp)
+                    HorizontalDivider(color = TempoVisual.border)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Lembrete para desacelerar", color = TempoVisual.text)
+                            Text("Mensagem noturna personalizada pelo seu objetivo.", color = TempoVisual.muted, fontSize = 11.sp)
+                        }
+                        Switch(checked = bedtimeReminder, onCheckedChange = {
+                            bedtimeReminder = it
+                            prefs.edit().putBoolean("bedtime_reminder", it).apply()
+                            TempoNotifications.scheduleBedtime(context, it, bedtimeHour)
+                            feedback.play(TempoSoundCue.CLICK, view)
+                        })
+                    }
+                    if (bedtimeReminder) {
+                        Text("Horário: %02d:00".format(bedtimeHour), color = TempoVisual.text, fontSize = 12.sp)
+                        Slider(
+                            value = bedtimeHour.toFloat(),
+                            onValueChange = { bedtimeHour = it.toInt().coerceIn(18, 23) },
+                            onValueChangeFinished = {
+                                prefs.edit().putInt("bedtime_hour", bedtimeHour).apply()
+                                TempoNotifications.scheduleBedtime(context, true, bedtimeHour)
+                                feedback.play(TempoSoundCue.CLICK, view)
+                            },
+                            valueRange = 18f..23f,
+                            steps = 4
+                        )
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("18:00", color = TempoVisual.muted, fontSize = 10.sp)
+                            Text("23:00", color = TempoVisual.muted, fontSize = 10.sp)
+                        }
+                    }
+                    Text("Objetivo atual: $userGoal", color = TempoVisual.muted, fontSize = 11.sp)
+                    Text("Seus dados ficam salvos localmente neste aparelho.", color = TempoVisual.muted, fontSize = 11.sp)
                 }
             },
-            confirmButton = { TextButton(onClick = { showSettings = false }) { Text("Concluir", color = TempoVisual.accent) } }
+            confirmButton = {
+                TextButton(onClick = { feedback.play(TempoSoundCue.BACK, view); showSettings = false }) {
+                    Text("Concluir", color = TempoVisual.accent)
+                }
+            }
         )
     }
 }
@@ -169,7 +313,9 @@ private fun TodayScreen(
     onRoutine: () -> Unit,
     onFocus: () -> Unit,
     onWater: () -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    feedback: TempoFeedback,
+    feedbackView: android.view.View
 ) {
     val today = LocalDate.now()
     val dateText = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale("pt", "BR")).replaceFirstChar { it.uppercase() } +
@@ -187,7 +333,7 @@ private fun TodayScreen(
                     Text("tempo.", color = TempoVisual.text, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
                     Text(dateText.uppercase(), color = TempoVisual.muted, fontSize = 9.sp, letterSpacing = 1.2.sp)
                 }
-                IconButton(onClick = onSettings) { Icon(Icons.Rounded.Tune, "Configurações", tint = TempoVisual.text) }
+                IconButton(onClick = { feedback.play(TempoSoundCue.CLICK, feedbackView); onSettings() }) { Icon(Icons.Rounded.Tune, "Configurações", tint = TempoVisual.text) }
             }
         }
         item {
@@ -197,7 +343,7 @@ private fun TodayScreen(
                 modifier = Modifier.fillMaxWidth().height(276.dp),
                 eyebrow = "SEU DIA, NO SEU RITMO",
                 action = {
-                    Surface(onClick = onRoutine, shape = RoundedCornerShape(12.dp), color = Color(0xFFC0FA85)) {
+                    Surface(onClick = { feedback.play(TempoSoundCue.NAVIGATION, feedbackView); onRoutine() }, shape = RoundedCornerShape(12.dp), color = Color(0xFFC0FA85)) {
                         Row(Modifier.padding(horizontal = 15.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("Ver minha rotina", color = Color(0xFF102014), fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             Spacer(Modifier.width(15.dp))
@@ -241,7 +387,7 @@ private fun TodayScreen(
                     TempoEyebrow("PLANEJADO PARA HOJE")
                     Text("Sua rotina", color = TempoVisual.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
-                TextButton(onClick = onRoutine) { Text("Ver tudo ↗", color = TempoVisual.accent, fontSize = 11.sp) }
+                TextButton(onClick = { feedback.play(TempoSoundCue.NAVIGATION, feedbackView); onRoutine() }) { Text("Ver tudo ↗", color = TempoVisual.accent, fontSize = 11.sp) }
             }
         }
         if (activities.isEmpty()) {
@@ -251,7 +397,7 @@ private fun TodayScreen(
                     Spacer(Modifier.height(5.dp))
                     Text("Adicione seu primeiro hábito ou atividade para preencher sua agenda.", color = TempoVisual.muted, fontSize = 12.sp)
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = onRoutine) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(5.dp)); Text("Criar primeira atividade") }
+                    Button(onClick = { feedback.play(TempoSoundCue.CLICK, feedbackView); onRoutine() }) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(5.dp)); Text("Criar primeira atividade") }
                 }
             }
         } else {
