@@ -24,6 +24,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +54,8 @@ class MainActivity : ComponentActivity() {
         }
         val waterPrefs = getSharedPreferences("tempo_water", MODE_PRIVATE)
         TempoNotifications.scheduleWater(this, waterPrefs.getBoolean("reminders", true))
+        val preferenceStore = getSharedPreferences("tempo_preferences", MODE_PRIVATE)
+        TempoNotifications.scheduleBedtime(this, preferenceStore.getBoolean("bedtime_reminder", true), preferenceStore.getInt("bedtime_hour", 22))
         val dao = Room.databaseBuilder(applicationContext, TempoDatabase::class.java, "tempo_database")
             .addMigrations(TempoDatabase.MIGRATION_1_2, TempoDatabase.MIGRATION_2_3).build().tempoDao()
         setContent { TempoTheme { TempoHome(dao) } }
