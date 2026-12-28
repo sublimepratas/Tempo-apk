@@ -218,12 +218,17 @@ private fun TempoHome(dao: TempoDao) {
                 title = "Crie seu primeiro hábito.",
                 description = "O botão destacado abre o formulário. Dê um nome, escolha uma categoria, marque os dias e defina o horário. Também é possível dividir uma atividade em blocos de foco e pausas.",
                 targetBounds = targetBounds["create_habit"], primaryLabel = "Abrir criação",
+                secondaryLabel = "Pular esta etapa",
                 onPrimary = {
                     selectedTab = "Rotina"
                     createActivitySignal += 1
                     feedback.play(TempoSoundCue.CLICK, view)
                 },
-                onSkip = { finishTutorial() }
+                onSkip = {
+                    selectedTab = "Foco"
+                    onboardingStep = "focus_tab"
+                    feedback.play(TempoSoundCue.NAVIGATION, view)
+                }
             )
             "focus_tab" -> TempoTutorialOverlay(
                 stepNumber = 4, totalSteps = 8,
