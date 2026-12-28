@@ -36,6 +36,7 @@ fun ExecutionScreen(dao: TempoDao) {
     val activities by dao.observeActivities().collectAsState(initial = emptyList())
     val run by dao.observeActiveRun().collectAsState(initial = null)
     val scope = rememberCoroutineScope()
+    val (feedback, feedbackView) = rememberTempoFeedback()
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var segments by remember { mutableStateOf<List<FocusSegmentEntity>>(emptyList()) }
 
@@ -123,7 +124,7 @@ fun ExecutionScreen(dao: TempoDao) {
                             Spacer(Modifier.height(8.dp))
                             Text("Atividade concluída!", color = colors.onSurface, fontSize = 20.sp)
                             Text("Você reservou tempo para o que importa.", color = colors.onSurfaceVariant, fontSize = 12.sp)
-                            TextButton(onClick = { scope.launch { dao.clearActiveRun() } }) { Text("Voltar às atividades") }
+                            TextButton(onClick = { feedback.play(TempoSoundCue.BACK, feedbackView); scope.launch { dao.clearActiveRun() } }) { Text("Voltar às atividades") }
                         }
                     }
                 }
@@ -138,6 +139,7 @@ fun ExecutionScreen(dao: TempoDao) {
             } else {
                 items(activities, key = { it.id }) { item ->
                     StartActivityCard(item) {
+                        feedback.play(TempoSoundCue.FOCUS, feedbackView)
                         scope.launch {
                             dao.saveActiveRun(
                                 ActiveRunEntity(
@@ -220,6 +222,7 @@ fun ExecutionScreen(dao: TempoDao) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (currentRun.isRunning) {
                     Button(onClick = {
+                        feedback.play(TempoSoundCue.CLICK, feedbackView)
                         val active = currentRun
                         val accumulated = active.elapsedBeforePauseMillis +
                             (System.currentTimeMillis() - active.startedAtEpochMillis).coerceAtLeast(0)
@@ -236,6 +239,7 @@ fun ExecutionScreen(dao: TempoDao) {
                     }
                 } else {
                     Button(onClick = {
+                        feedback.play(TempoSoundCue.FOCUS, feedbackView)
                         scope.launch {
                             dao.saveActiveRun(currentRun.copy(
                                 startedAtEpochMillis = System.currentTimeMillis(),
@@ -251,6 +255,7 @@ fun ExecutionScreen(dao: TempoDao) {
                 }
                 if (hasFocusPlan && safeSegmentIndex < segments.lastIndex) {
                     OutlinedButton(onClick = {
+                        feedback.play(TempoSoundCue.NAVIGATION, feedbackView)
                         scope.launch {
                             dao.saveActiveRun(currentRun.copy(
                                 startedAtEpochMillis = System.currentTimeMillis(),
@@ -266,6 +271,7 @@ fun ExecutionScreen(dao: TempoDao) {
                     }
                 }
                 OutlinedButton(onClick = {
+                    feedback.play(TempoSoundCue.SUCCESS, feedbackView)
                     scope.launch {
                         dao.saveActiveRun(currentRun.copy(
                             elapsedBeforePauseMillis = phaseDurationMillis,
