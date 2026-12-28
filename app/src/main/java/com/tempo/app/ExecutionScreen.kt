@@ -34,6 +34,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun ExecutionScreen(dao: TempoDao) {
     val activities by dao.observeActivities().collectAsState(initial = emptyList())
+    val focusActivities = activities.filter { it.useFocusSessions }
     val run by dao.observeActiveRun().collectAsState(initial = null)
     val scope = rememberCoroutineScope()
     val (feedback, feedbackView) = rememberTempoFeedback()
@@ -130,14 +131,20 @@ fun ExecutionScreen(dao: TempoDao) {
                 }
             }
             item { Text("Atividades disponíveis", color = colors.onBackground, fontSize = 17.sp) }
-            if (activities.isEmpty()) {
+            if (focusActivities.isEmpty()) {
                 item {
                     Card(colors = CardDefaults.cardColors(containerColor = colors.surface), shape = RoundedCornerShape(20.dp)) {
-                        Text("Primeiro, crie uma atividade na seção Rotina.", color = colors.onSurfaceVariant, modifier = Modifier.padding(18.dp))
+                        Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Suas sessões vão aparecer aqui.", color = colors.onSurface, fontSize = 18.sp)
+                            Text(
+                                "Quando você criar uma atividade na aba Rotina e ativar “Usar sessões de foco”, os blocos de concentração e as pausas aparecerão nesta área. Atividades comuns, como tarefas de casa ou compromissos, continuam apenas com horário de início e término.",
+                                color = colors.onSurfaceVariant, fontSize = 12.sp
+                            )
+                        }
                     }
                 }
             } else {
-                items(activities, key = { it.id }) { item ->
+                items(focusActivities, key = { it.id }) { item ->
                     StartActivityCard(item) {
                         feedback.play(TempoSoundCue.FOCUS, feedbackView)
                         scope.launch {
