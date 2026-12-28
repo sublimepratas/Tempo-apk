@@ -1,5 +1,7 @@
 package com.tempo.app
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -43,6 +45,7 @@ fun WaterScreen(dao: TempoDao) {
     val total by dao.observeWaterTotal(start, end).collectAsState(initial = 0)
     val consumed = total ?: 0
     val percent = (consumed * 100 / goalMl).coerceIn(0, 100)
+    val animatedPercent by animateFloatAsState(targetValue = percent / 100f, animationSpec = tween(850), label = "hydration-progress")
     val remaining = (goalMl - consumed).coerceAtLeast(0)
     val glassesDone = consumed / glassMl
     val glassesLeft = (remaining + glassMl - 1) / glassMl
@@ -75,7 +78,7 @@ fun WaterScreen(dao: TempoDao) {
                         Text("SEU PROGRESSO DE HOJE", fontSize = 11.sp, letterSpacing = 1.sp, color = colors.onSurfaceVariant)
                     }
                     Text("$consumed ml", fontSize = 34.sp, color = colors.onBackground)
-                    LinearProgressIndicator(progress = { percent / 100f }, modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(progress = { animatedPercent }, modifier = Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("$percent% da meta", color = colors.onSurfaceVariant, fontSize = 12.sp)
                         Text("Meta: $goalMl ml", color = colors.onSurfaceVariant, fontSize = 12.sp)
