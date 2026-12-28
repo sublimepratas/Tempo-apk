@@ -20,7 +20,7 @@ fun TempoProgressScreen(dao: TempoDao) {
     val activities by dao.observeActivities().collectAsState(initial = emptyList())
     var period by remember { mutableStateOf("Semana") }
     LazyColumn(
-        Modifier.fillMaxSize(),
+        Modifier.fillMaxSize().background(TempoBackgroundBrush),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
@@ -55,14 +55,8 @@ fun TempoProgressScreen(dao: TempoDao) {
                 Text("— h — min", color = TempoVisual.text, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold)
                 Text("O histórico será preenchido conforme suas sessões forem concluídas.", color = TempoVisual.muted, fontSize = 11.sp)
                 Spacer(Modifier.height(18.dp))
-                Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = androidx.compose.ui.Alignment.Bottom) {
-                    listOf(34,55,42,76,51,65,88).forEachIndexed { index, h ->
-                        Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                            Box(Modifier.width(20.dp).height(h.dp).background(Brush.verticalGradient(listOf(TempoVisual.accentBright, Color(0xFF4D9B61))), RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp)))
-                            Spacer(Modifier.height(5.dp))
-                            Text(listOf("S","T","Q","Q","S","S","D")[index], color = TempoVisual.muted, fontSize = 9.sp)
-                        }
-                    }
+                Box(Modifier.fillMaxWidth().height(92.dp).background(Color(0x141FFFFFFF), RoundedCornerShape(14.dp)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    Text("Os gráficos serão preenchidos com suas sessões reais.", color = TempoVisual.muted, fontSize = 11.sp)
                 }
             }
         }
