@@ -57,7 +57,7 @@ class MainActivity : ComponentActivity() {
         val preferenceStore = getSharedPreferences("tempo_preferences", MODE_PRIVATE)
         TempoNotifications.scheduleBedtime(this, preferenceStore.getBoolean("bedtime_reminder", true), preferenceStore.getInt("bedtime_hour", 22))
         val dao = Room.databaseBuilder(applicationContext, TempoDatabase::class.java, "tempo_database")
-            .addMigrations(TempoDatabase.MIGRATION_1_2, TempoDatabase.MIGRATION_2_3).build().tempoDao()
+             .addMigrations(TempoDatabase.MIGRATION_1_2, TempoDatabase.MIGRATION_2_3, TempoDatabase.MIGRATION_3_4).build().tempoDao()
         setContent { TempoTheme { TempoHome(dao) } }
     }
 }
