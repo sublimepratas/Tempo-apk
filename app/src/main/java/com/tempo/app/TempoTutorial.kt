@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -93,15 +94,14 @@ fun TempoTutorialOverlay(
     val (feedback, feedbackView) = rememberTempoFeedback()
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
-        val estimatedCardHeight = with(density) { 244.dp.toPx() }
+        var cardHeightPx by remember { mutableFloatStateOf(with(density) { 244.dp.toPx() }) }
         val margin = with(density) { 18.dp.toPx() }
         val cardTopPx = when {
-            targetBounds == null -> ((heightPx - estimatedCardHeight) / 2f).coerceAtLeast(margin)
-            targetBounds.bottom + estimatedCardHeight + margin < heightPx ->
+            targetBounds == null -> ((heightPx - cardHeightPx) / 2f).coerceAtLeast(margin)
+            targetBounds.bottom + cardHeightPx + margin < heightPx ->
                 targetBounds.bottom + margin
-            else -> (targetBounds.top - estimatedCardHeight - margin).coerceAtLeast(margin)
+            else -> (targetBounds.top - cardHeightPx - margin).coerceAtLeast(margin)
         }
 
         Canvas(
@@ -143,7 +143,8 @@ fun TempoTutorialOverlay(
         Card(
             modifier = Modifier
                 .offset { IntOffset(with(density) { 18.dp.roundToPx() }, cardTopPx.roundToInt()) }
-                .width(maxWidth - 36.dp),
+                .width(maxWidth - 36.dp)
+                .onGloballyPositioned { cardHeightPx = it.size.height.toFloat() },
             shape = RoundedCornerShape(25.dp),
             colors = CardDefaults.cardColors(containerColor = Color(0xFF17271D)),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x447DAB7A)),
