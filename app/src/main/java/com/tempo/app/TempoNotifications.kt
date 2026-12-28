@@ -86,7 +86,7 @@ object TempoNotifications {
         val request = PeriodicWorkRequestBuilder<BedtimeReminderWorker>(24, TimeUnit.HOURS)
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .build()
-        manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.UPDATE, request)
+        manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, request)
     }
 
     fun scheduleTasks(context: Context, activities: List<com.tempo.app.data.ActivityEntity>) {
