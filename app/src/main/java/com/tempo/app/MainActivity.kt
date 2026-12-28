@@ -198,7 +198,7 @@ private fun TempoHome(dao: TempoDao) {
             "intro" -> TempoTutorialOverlay(
                 stepNumber = 1, totalSteps = 8,
                 title = "Seu tempo começa aqui.",
-                description = "O Tempo reúne sua rotina, sessões de foco, hidratação e evolução em um só lugar. Vamos configurar cada parte com calma. As áreas fora do destaque ficam escuras para você saber exatamente onde olhar.",
+                description = "Na aba Hoje você encontra o resumo do dia e atalhos para começar. Em Rotina organiza hábitos e horários; em Foco acompanha suas sessões; em Água registra a hidratação; e em Progresso vê o que já foi registrado. Vamos configurar cada parte com calma. As áreas fora do destaque ficam escuras para mostrar exatamente onde olhar.",
                 targetBounds = null, primaryLabel = "Começar",
                 onPrimary = { onboardingStep = "routine_tab" },
                 onSkip = { finishTutorial() }
