@@ -22,6 +22,8 @@ class TempoFeedback(context: Context) {
     private val app = context.applicationContext
     private val prefs = app.getSharedPreferences("tempo_preferences", Context.MODE_PRIVATE)
 
+    init { TempoSoundEngine.prepare(app) }
+
     fun play(cue: TempoSoundCue = TempoSoundCue.CLICK, view: View? = null) {
         if (!prefs.getBoolean("sounds", true)) return
         runCatching { view?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
@@ -36,6 +38,14 @@ private object TempoSoundEngine {
     private var pool: SoundPool? = null
     private val samples = mutableMapOf<TempoSoundCue, Int>()
     private val loaded = mutableSetOf<Int>()
+
+    @Synchronized
+    fun prepare(context: Context) {
+        val soundPool = pool ?: createPool().also { pool = it }
+        TempoSoundCue.values().forEach { cue ->
+            if (cue !in samples) samples[cue] = loadSample(context, soundPool, cue)
+        }
+    }
 
     @Synchronized
     fun play(context: Context, cue: TempoSoundCue) {
