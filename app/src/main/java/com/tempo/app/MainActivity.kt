@@ -10,6 +10,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.lifecycle.lifecycleScope
 import androidx.glance.appwidget.updateAll
 import com.tempo.app.widget.NowWidget
@@ -75,6 +76,33 @@ class MainActivity : ComponentActivity() {
 private fun TempoHome(dao: TempoDao) {
     var selectedTab by remember { mutableStateOf("Hoje") }
     var showSettings by remember { mutableStateOf(false) }
+    var backupStatus by remember { mutableStateOf<String?>(null) }
+    val backupScope = rememberCoroutineScope()
+    val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) backupScope.launch {
+            backupStatus = runCatching {
+                val stream = context.contentResolver.openOutputStream(uri) ?: error("Não foi possível criar o arquivo.")
+                TempoLocalBackup.write(context, dao, stream)
+                "Backup salvo com sucesso. Guarde o arquivo fora do celular também."
+            }.getOrElse { "Não foi possível salvar o backup: ${it.message ?: "erro desconhecido"}" }
+        }
+    }
+    val importBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) backupScope.launch {
+            backupStatus = runCatching {
+                val stream = context.contentResolver.openInputStream(uri) ?: error("Não foi possível abrir o arquivo.")
+                TempoLocalBackup.restore(context, dao, stream)
+                val waterPrefs = context.getSharedPreferences("tempo_water", android.content.Context.MODE_PRIVATE)
+                val restoredPrefs = context.getSharedPreferences("tempo_preferences", android.content.Context.MODE_PRIVATE)
+                sounds = restoredPrefs.getBoolean("sounds", true)
+                bedtimeReminder = restoredPrefs.getBoolean("bedtime_reminder", true)
+                bedtimeHour = restoredPrefs.getInt("bedtime_hour", 22).coerceIn(18, 23)
+                TempoNotifications.scheduleBedtime(context, bedtimeReminder, bedtimeHour)
+                TempoNotifications.scheduleWater(context, waterPrefs.getBoolean("reminders", true))
+                "Backup restaurado. Suas atividades, sessões, água, check-ins e configurações foram recuperados."
+            }.getOrElse { "Não foi possível restaurar: ${it.message ?: "arquivo inválido"}" }
+        }
+    }
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("tempo_preferences", android.content.Context.MODE_PRIVATE) }
     var sounds by remember { mutableStateOf(prefs.getBoolean("sounds", true)) }
@@ -359,8 +387,27 @@ private fun TempoHome(dao: TempoDao) {
                             Text("23:00", color = TempoVisual.muted, fontSize = 10.sp)
                         }
                     }
+                    HorizontalDivider(color = TempoVisual.border)
+                    Text("BACKUP E RESTAURAÇÃO", color = TempoVisual.accent, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                    Text("Crie um arquivo com suas atividades, sessões de foco, registros de água, check-ins e preferências. Salve em Documentos ou no Google Drive para não depender dos dados internos do app.", color = TempoVisual.muted, fontSize = 11.sp)
+                    OutlinedButton(
+                        onClick = {
+                            feedback.play(TempoSoundCue.CLICK, view)
+                            val date = java.time.LocalDate.now().toString()
+                            exportBackup.launch("Tempo-backup-$date.json")
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Icon(Icons.Rounded.Upload, null); Spacer(Modifier.width(8.dp)); Text("Exportar backup") }
+                    OutlinedButton(
+                        onClick = {
+                            feedback.play(TempoSoundCue.CLICK, view)
+                            importBackup.launch(arrayOf("application/json", "text/json"))
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Icon(Icons.Rounded.Download, null); Spacer(Modifier.width(8.dp)); Text("Restaurar backup") }
+                    backupStatus?.let { Text(it, color = if (it.startsWith("Não foi")) MaterialTheme.colorScheme.error else TempoVisual.accent, fontSize = 11.sp) }
+                    Text("O backup é um arquivo seu. A restauração substitui os dados atuais do Tempo pelos dados do arquivo escolhido.", color = TempoVisual.muted, fontSize = 10.sp)
                     Text("Objetivo atual: $userGoal", color = TempoVisual.muted, fontSize = 11.sp)
-                    Text("Seus dados ficam salvos localmente neste aparelho.", color = TempoVisual.muted, fontSize = 11.sp)
                 }
             },
             confirmButton = {
