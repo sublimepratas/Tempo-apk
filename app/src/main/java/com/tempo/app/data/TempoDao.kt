@@ -8,6 +8,33 @@ interface TempoDao {
     @Query("SELECT * FROM activities ORDER BY startMinuteOfDay")
     fun observeActivities(): Flow<List<ActivityEntity>>
 
+    @Query("SELECT * FROM activities ORDER BY startMinuteOfDay")
+    suspend fun getAllActivities(): List<ActivityEntity>
+
+    @Query("SELECT * FROM focus_segments ORDER BY activityId, orderIndex")
+    suspend fun getAllFocusSegments(): List<FocusSegmentEntity>
+
+    @Query("SELECT * FROM water_entries ORDER BY timestampEpochMillis")
+    suspend fun getAllWaterEntries(): List<WaterEntryEntity>
+
+    @Query("SELECT * FROM daily_checkins ORDER BY dateKey")
+    suspend fun getAllDailyCheckIns(): List<DailyCheckInEntity>
+
+    @Query("SELECT * FROM active_run WHERE id = 1")
+    suspend fun getActiveRunForBackup(): ActiveRunEntity?
+
+    @Query("DELETE FROM activities")
+    suspend fun clearActivities()
+
+    @Query("DELETE FROM focus_segments")
+    suspend fun clearAllFocusSegments()
+
+    @Query("DELETE FROM water_entries")
+    suspend fun clearAllWaterEntries()
+
+    @Query("DELETE FROM daily_checkins")
+    suspend fun clearAllDailyCheckIns()
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveActivity(activity: ActivityEntity): Long
 
