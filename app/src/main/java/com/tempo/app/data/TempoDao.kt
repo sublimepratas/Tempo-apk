@@ -38,6 +38,9 @@ interface TempoDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveActivity(activity: ActivityEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun restoreActivities(items: List<ActivityEntity>)
+
     @Delete
     suspend fun deleteActivity(activity: ActivityEntity)
 
@@ -53,11 +56,17 @@ interface TempoDao {
     @Insert
     suspend fun addWaterEntry(entry: WaterEntryEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun restoreWaterEntries(items: List<WaterEntryEntity>)
+
     @Query("SELECT * FROM daily_checkins WHERE dateKey = :dateKey")
     fun observeDailyCheckIns(dateKey: String): Flow<List<DailyCheckInEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveDailyCheckIn(checkIn: DailyCheckInEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun restoreDailyCheckIns(items: List<DailyCheckInEntity>)
 
     @Query("DELETE FROM daily_checkins WHERE id = :checkInId")
     suspend fun deleteDailyCheckIn(checkInId: String)
