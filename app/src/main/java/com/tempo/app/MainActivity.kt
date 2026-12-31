@@ -77,6 +77,18 @@ private fun TempoHome(dao: TempoDao) {
     var selectedTab by remember { mutableStateOf("Hoje") }
     var showSettings by remember { mutableStateOf(false) }
     var backupStatus by remember { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("tempo_preferences", android.content.Context.MODE_PRIVATE) }
+    var sounds by remember { mutableStateOf(prefs.getBoolean("sounds", true)) }
+    var bedtimeReminder by remember { mutableStateOf(prefs.getBoolean("bedtime_reminder", true)) }
+    var bedtimeHour by remember { mutableIntStateOf(prefs.getInt("bedtime_hour", 22).coerceIn(18, 23)) }
+    var overlayPermissionCheck by remember { mutableIntStateOf(0) }
+    var userGoal by remember { mutableStateOf(prefs.getString("user_goal", tempoGoalOptions.first()) ?: tempoGoalOptions.first()) }
+    var selectedGoal by remember { mutableStateOf(userGoal) }
+    var onboardingStep by remember { mutableStateOf(if (prefs.getBoolean("onboarding_done", false)) "none" else "goal") }
+    val targetBounds = remember { mutableStateMapOf<String, Rect>() }
+    var createActivitySignal by remember { mutableIntStateOf(0) }
+    val (feedback, view) = rememberTempoFeedback()
     val backupScope = rememberCoroutineScope()
     val exportBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) backupScope.launch {
@@ -103,18 +115,6 @@ private fun TempoHome(dao: TempoDao) {
             }.getOrElse { "Não foi possível restaurar: ${it.message ?: "arquivo inválido"}" }
         }
     }
-    val context = androidx.compose.ui.platform.LocalContext.current
-    val prefs = remember { context.getSharedPreferences("tempo_preferences", android.content.Context.MODE_PRIVATE) }
-    var sounds by remember { mutableStateOf(prefs.getBoolean("sounds", true)) }
-    var bedtimeReminder by remember { mutableStateOf(prefs.getBoolean("bedtime_reminder", true)) }
-    var bedtimeHour by remember { mutableIntStateOf(prefs.getInt("bedtime_hour", 22).coerceIn(18, 23)) }
-    var overlayPermissionCheck by remember { mutableIntStateOf(0) }
-    var userGoal by remember { mutableStateOf(prefs.getString("user_goal", tempoGoalOptions.first()) ?: tempoGoalOptions.first()) }
-    var selectedGoal by remember { mutableStateOf(userGoal) }
-    var onboardingStep by remember { mutableStateOf(if (prefs.getBoolean("onboarding_done", false)) "none" else "goal") }
-    val targetBounds = remember { mutableStateMapOf<String, Rect>() }
-    var createActivitySignal by remember { mutableIntStateOf(0) }
-    val (feedback, view) = rememberTempoFeedback()
     val tabs = listOf("Hoje", "Rotina", "Foco", "Água", "Progresso")
     val activities by dao.observeActivities().collectAsState(initial = emptyList())
     val todayKey = java.time.LocalDate.now().toString()
