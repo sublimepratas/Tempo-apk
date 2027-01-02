@@ -75,14 +75,14 @@ object TempoNotifications {
         manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
-    fun scheduleBedtime(context: Context, enabled: Boolean, weekdayHour: Int = 22, weekendHour: Int = 23) {
+    fun scheduleBedtime(context: Context, enabled: Boolean, weekdayHour: Int = 22, weekendHour: Int = 23, routineDays: Set<Int> = setOf(1, 2, 3, 4, 5)) {
         val manager = WorkManager.getInstance(context)
         val name = "tempo_bedtime_reminder"
         manager.cancelUniqueWork(name)
         if (!enabled) return
         val now = LocalDateTime.now()
         var targetDate = now.toLocalDate()
-        fun hourFor(date: LocalDate): Int = if (date.dayOfWeek.value in 5..6) weekendHour.coerceIn(0, 23) else weekdayHour.coerceIn(0, 23)
+        fun hourFor(date: LocalDate): Int = if (date.dayOfWeek.value in routineDays) weekdayHour.coerceIn(0, 23) else weekendHour.coerceIn(0, 23)
         var target = targetDate.atTime(hourFor(targetDate), 0)
         if (!target.isAfter(now)) {
             targetDate = targetDate.plusDays(1)
@@ -217,7 +217,8 @@ class BedtimeReminderWorker(context: Context, params: WorkerParameters) : Corout
         val preferences = applicationContext.getSharedPreferences("tempo_preferences", Context.MODE_PRIVATE)
         val enabled = preferences.getBoolean("bedtime_reminder", true)
         val today = LocalDate.now()
-        val hour = if (today.dayOfWeek.value in 5..6) preferences.getInt("bedtime_weekend_hour", 23).coerceIn(0, 23) else preferences.getInt("bedtime_weekday_hour", preferences.getInt("bedtime_hour", 22)).coerceIn(0, 23)
+        val routineDays = preferences.getString("bedtime_routine_days", "1,2,3,4,5").orEmpty().split(",").mapNotNull { it.toIntOrNull() }.toSet()
+        val hour = if (today.dayOfWeek.value in routineDays) preferences.getInt("bedtime_weekday_hour", preferences.getInt("bedtime_hour", 22)).coerceIn(0, 23) else preferences.getInt("bedtime_weekend_hour", 23).coerceIn(0, 23)
         if (enabled) {
             val defaultGoal = "Ter mais saúde e disposição"
             val goal = preferences.getString("user_goal", defaultGoal) ?: defaultGoal
@@ -237,7 +238,7 @@ class BedtimeReminderWorker(context: Context, params: WorkerParameters) : Corout
 
             TempoNotifications.showCustomReminder(applicationContext, "$title 🌙", message, 7201, TempoNotifications.BEDTIME_CHANNEL)
         }
-        TempoNotifications.scheduleBedtime(applicationContext, enabled, preferences.getInt("bedtime_weekday_hour", preferences.getInt("bedtime_hour", 22)), preferences.getInt("bedtime_weekend_hour", 23))
+        TempoNotifications.scheduleBedtime(applicationContext, enabled, preferences.getInt("bedtime_weekday_hour", preferences.getInt("bedtime_hour", 22)), preferences.getInt("bedtime_weekend_hour", 23), routineDays)
         return Result.success()
     }
 }
