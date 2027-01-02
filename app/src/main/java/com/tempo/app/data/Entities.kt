@@ -54,3 +54,15 @@ data class DailyCheckInEntity(
     val completed: Boolean = true,
     val completedAtEpochMillis: Long = System.currentTimeMillis()
 )
+
+
+@Entity(tableName = "calendar_events")
+data class CalendarEventEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val title: String,
+    val notes: String = "",
+    val dateEpochDay: Long,
+    val timeMinutes: Int = 9 * 60,
+    val notify: Boolean = true,
+    val createdAtEpochMillis: Long = System.currentTimeMillis()
+)
