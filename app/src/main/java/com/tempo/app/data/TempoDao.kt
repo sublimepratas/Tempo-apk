@@ -8,6 +8,18 @@ interface TempoDao {
     @Query("SELECT * FROM activities ORDER BY startMinuteOfDay")
     fun observeActivities(): Flow<List<ActivityEntity>>
 
+    @Query("SELECT * FROM calendar_events ORDER BY dateEpochDay, timeMinutes")
+    fun observeCalendarEvents(): Flow<List<CalendarEventEntity>>
+
+    @Insert
+    suspend fun addCalendarEvent(event: CalendarEventEntity): Long
+
+    @Delete
+    suspend fun deleteCalendarEvent(event: CalendarEventEntity)
+
+    @Query("SELECT * FROM calendar_events ORDER BY dateEpochDay, timeMinutes")
+    suspend fun getAllCalendarEvents(): List<CalendarEventEntity>
+
     @Query("SELECT * FROM activities ORDER BY startMinuteOfDay")
     suspend fun getAllActivities(): List<ActivityEntity>
 
