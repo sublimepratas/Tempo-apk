@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         val waterPrefs = getSharedPreferences("tempo_water", MODE_PRIVATE)
         TempoNotifications.scheduleWater(this, waterPrefs.getBoolean("reminders", true))
         val preferenceStore = getSharedPreferences("tempo_preferences", MODE_PRIVATE)
-        TempoNotifications.scheduleBedtime(this, preferenceStore.getBoolean("bedtime_reminder", true), preferenceStore.getInt("bedtime_weekday_hour", preferenceStore.getInt("bedtime_hour", 22)), preferenceStore.getInt("bedtime_weekend_hour", 23))
+        TempoNotifications.scheduleBedtime(this, preferenceStore.getBoolean("bedtime_reminder", true), preferenceStore.getInt("bedtime_weekday_hour", preferenceStore.getInt("bedtime_hour", 22)), preferenceStore.getInt("bedtime_weekend_hour", 23), preferenceStore.getString("bedtime_routine_days", "1,2,3,4,5")!!.split(",").mapNotNull { it.toIntOrNull() }.toSet())
         val dao = Room.databaseBuilder(applicationContext, TempoDatabase::class.java, "tempo_database")
              .addMigrations(TempoDatabase.MIGRATION_1_2, TempoDatabase.MIGRATION_2_3, TempoDatabase.MIGRATION_3_4, TempoDatabase.MIGRATION_4_5).build().tempoDao()
         setContent { TempoTheme { TempoHome(dao) } }
@@ -83,6 +83,7 @@ private fun TempoHome(dao: TempoDao) {
     var bedtimeReminder by remember { mutableStateOf(prefs.getBoolean("bedtime_reminder", true)) }
     var weekdayBedtimeHour by remember { mutableIntStateOf(prefs.getInt("bedtime_weekday_hour", prefs.getInt("bedtime_hour", 22)).coerceIn(0, 23)) }
     var weekendBedtimeHour by remember { mutableIntStateOf(prefs.getInt("bedtime_weekend_hour", prefs.getInt("bedtime_hour", 23)).coerceIn(0, 23)) }
+    var routineDays by remember { mutableStateOf(prefs.getString("bedtime_routine_days", "1,2,3,4,5")!!.split(",").mapNotNull { it.toIntOrNull() }.toSet()) }
     var overlayPermissionCheck by remember { mutableIntStateOf(0) }
     var userGoal by remember { mutableStateOf(prefs.getString("user_goal", tempoGoalOptions.first()) ?: tempoGoalOptions.first()) }
     var selectedGoal by remember { mutableStateOf(userGoal) }
@@ -111,7 +112,8 @@ private fun TempoHome(dao: TempoDao) {
                 bedtimeReminder = restoredPrefs.getBoolean("bedtime_reminder", true)
                 weekdayBedtimeHour = restoredPrefs.getInt("bedtime_weekday_hour", restoredPrefs.getInt("bedtime_hour", 22)).coerceIn(0, 23)
                 weekendBedtimeHour = restoredPrefs.getInt("bedtime_weekend_hour", restoredPrefs.getInt("bedtime_hour", 23)).coerceIn(0, 23)
-                TempoNotifications.scheduleBedtime(context, bedtimeReminder, weekdayBedtimeHour, weekendBedtimeHour)
+                routineDays = restoredPrefs.getString("bedtime_routine_days", "1,2,3,4,5")!!.split(",").mapNotNull { it.toIntOrNull() }.toSet()
+                TempoNotifications.scheduleBedtime(context, bedtimeReminder, weekdayBedtimeHour, weekendBedtimeHour, routineDays)
                 TempoNotifications.scheduleWater(context, waterPrefs.getBoolean("reminders", true))
                 "Backup restaurado. Suas atividades, sessões, água, check-ins e configurações foram recuperados."
             }.getOrElse { "Não foi possível restaurar: ${it.message ?: "arquivo inválido"}" }
@@ -297,6 +299,8 @@ private fun TempoHome(dao: TempoDao) {
                 enabled = bedtimeReminder,
                 weekdayHour = weekdayBedtimeHour,
                 weekendHour = weekendBedtimeHour,
+                routineDays = routineDays,
+                onRoutineDaysChange = { routineDays = it },
                 onEnabledChange = { bedtimeReminder = it },
                 onWeekdayHourChange = { weekdayBedtimeHour = it },
                 onWeekendHourChange = { weekendBedtimeHour = it },
@@ -306,8 +310,9 @@ private fun TempoHome(dao: TempoDao) {
                         .putInt("bedtime_weekday_hour", weekdayBedtimeHour)
                         .putInt("bedtime_weekend_hour", weekendBedtimeHour)
                         .putInt("bedtime_hour", weekdayBedtimeHour)
+                        .putString("bedtime_routine_days", routineDays.sorted().joinToString(","))
                         .apply()
-                    TempoNotifications.scheduleBedtime(context, bedtimeReminder, weekdayBedtimeHour, weekendBedtimeHour)
+                    TempoNotifications.scheduleBedtime(context, bedtimeReminder, weekdayBedtimeHour, weekendBedtimeHour, routineDays)
                     onboardingStep = "overlay_permission"
                 },
                 onSkip = { onboardingStep = "overlay_permission" }
@@ -337,7 +342,7 @@ private fun TempoHome(dao: TempoDao) {
             "finish" -> TempoTutorialOverlay(
                 stepNumber = 10, totalSteps = 10,
                 title = "Tudo pronto para começar.",
-                description = "Seu objetivo — $userGoal — personaliza mensagens. Você configurou horários diferentes de descanso para dias úteis e fins de semana. Na Rotina, Calendário e Foco você pode ajustar seus planos; se algo sair do previsto, reorganize sem tentar compensar tudo de uma vez.",
+                description = "Seu objetivo — $userGoal — personaliza mensagens. Você escolheu seus próprios dias de rotina e configurou horários de descanso para dias de rotina e dias livres. Na Rotina, Calendário e Foco você pode ajustar seus planos.",
                 targetBounds = null, primaryLabel = "Concluir",
                 onPrimary = { finishTutorial() },
                 onSkip = { finishTutorial() }
@@ -373,22 +378,22 @@ private fun TempoHome(dao: TempoDao) {
                         Switch(checked = bedtimeReminder, onCheckedChange = {
                             bedtimeReminder = it
                             prefs.edit().putBoolean("bedtime_reminder", it).apply()
-                            TempoNotifications.scheduleBedtime(context, it, weekdayBedtimeHour, weekendBedtimeHour)
+                            TempoNotifications.scheduleBedtime(context, it, weekdayBedtimeHour, weekendBedtimeHour, routineDays)
                             feedback.play(TempoSoundCue.CLICK, view)
                         })
                     }
                     if (bedtimeReminder) {
-                        Text("Dias úteis: %02d:00".format(weekdayBedtimeHour), color = TempoVisual.text, fontSize = 12.sp)
+                        Text("Dias de rotina: %02d:00".format(weekdayBedtimeHour), color = TempoVisual.text, fontSize = 12.sp)
                         Slider(value = weekdayBedtimeHour.toFloat(), onValueChange = { weekdayBedtimeHour = it.toInt().coerceIn(0, 23) }, onValueChangeFinished = {
                             prefs.edit().putInt("bedtime_weekday_hour", weekdayBedtimeHour).putInt("bedtime_hour", weekdayBedtimeHour).apply()
-                            TempoNotifications.scheduleBedtime(context, true, weekdayBedtimeHour, weekendBedtimeHour)
+                            TempoNotifications.scheduleBedtime(context, true, weekdayBedtimeHour, weekendBedtimeHour, routineDays)
                         }, valueRange = 0f..23f, steps = 22)
-                        Text("Fim de semana: %02d:00".format(weekendBedtimeHour), color = TempoVisual.text, fontSize = 12.sp)
+                        Text("Dias livres: %02d:00".format(weekendBedtimeHour), color = TempoVisual.text, fontSize = 12.sp)
                         Slider(value = weekendBedtimeHour.toFloat(), onValueChange = { weekendBedtimeHour = it.toInt().coerceIn(0, 23) }, onValueChangeFinished = {
                             prefs.edit().putInt("bedtime_weekend_hour", weekendBedtimeHour).apply()
                             TempoNotifications.scheduleBedtime(context, true, weekdayBedtimeHour, weekendBedtimeHour)
                         }, valueRange = 0f..23f, steps = 22)
-                        Text("Você pode usar horários diferentes em dias úteis e no fim de semana.", color = TempoVisual.muted, fontSize = 10.sp)
+                        Text("Os dias livres são todos os dias que você não selecionar acima.", color = TempoVisual.muted, fontSize = 10.sp)
                     }
                     HorizontalDivider(color = TempoVisual.border)
                     Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -448,6 +453,8 @@ private fun TempoSleepSetupDialog(
     enabled: Boolean,
     weekdayHour: Int,
     weekendHour: Int,
+    routineDays: Set<Int>,
+    onRoutineDaysChange: (Set<Int>) -> Unit,
     onEnabledChange: (Boolean) -> Unit,
     onWeekdayHourChange: (Int) -> Unit,
     onWeekendHourChange: (Int) -> Unit,
@@ -462,7 +469,7 @@ private fun TempoSleepSetupDialog(
         title = { Text("Seu descanso também tem rotina 🌙", color = TempoVisual.text, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Seus horários podem mudar durante a semana. Configure separadamente os dias úteis e o fim de semana. O Tempo usará esses horários para calcular o próximo lembrete.", color = TempoVisual.muted, fontSize = 13.sp)
+                Text("Escolha quais dias fazem parte da sua rotina. Todos os dias não selecionados serão considerados dias livres, sem depender do calendário tradicional.", color = TempoVisual.muted, fontSize = 13.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Lembrete para desacelerar", color = TempoVisual.text)
@@ -471,13 +478,25 @@ private fun TempoSleepSetupDialog(
                     Switch(checked = enabled, onCheckedChange = onEnabledChange)
                 }
                 if (enabled) {
-                    Text("DOMINGO A QUINTA · DIAS ÚTEIS", color = TempoVisual.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("QUAIS SÃO SEUS DIAS DE ROTINA?", color = TempoVisual.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    val dayNames = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                        dayNames.forEachIndexed { index, day ->
+                            val dayNumber = index + 1
+                            val selected = dayNumber in routineDays
+                            Surface(onClick = { onRoutineDaysChange(if (selected) routineDays - dayNumber else routineDays + dayNumber) }, shape = RoundedCornerShape(10.dp), color = if (selected) Color(0xFF34543A) else Color(0xFF25352A), modifier = Modifier.weight(1f)) {
+                                Text(day, color = if (selected) TempoVisual.accent else TempoVisual.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 10.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            }
+                        }
+                    }
+                    Text("${routineDays.size} dias de rotina · ${7-routineDays.size} dias livres", color = TempoVisual.muted, fontSize = 11.sp)
                     Text("Hora de começar a desacelerar: %02d:00".format(weekdayHour), color = TempoVisual.text, fontSize = 12.sp)
                     Slider(value = weekdayHour.toFloat(), onValueChange = { onWeekdayHourChange(it.toInt().coerceIn(0, 23)) }, valueRange = 0f..23f, steps = 22)
-                    Text("SEXTA E SÁBADO · FIM DE SEMANA", color = TempoVisual.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("HORÁRIO PARA DIAS DE ROTINA", color = TempoVisual.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     Text("Hora de começar a desacelerar: %02d:00".format(weekendHour), color = TempoVisual.text, fontSize = 12.sp)
                     Slider(value = weekendHour.toFloat(), onValueChange = { onWeekendHourChange(it.toInt().coerceIn(0, 23)) }, valueRange = 0f..23f, steps = 22)
-                    Text("Esses horários são independentes: você pode dormir mais tarde na sexta e no sábado, por exemplo.", color = TempoVisual.muted, fontSize = 11.sp)
+                    Text("HORÁRIO PARA DIAS LIVRES", color = TempoVisual.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Esses horários são independentes. Você pode selecionar qualquer combinação de dias, inclusive todos ou nenhum.", color = TempoVisual.muted, fontSize = 11.sp)
                 }
             }
         },
