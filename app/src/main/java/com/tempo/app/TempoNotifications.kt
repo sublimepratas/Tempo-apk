@@ -25,6 +25,7 @@ object TempoNotifications {
     const val TASK_CHANNEL = "tempo_tasks"
     const val WATER_CHANNEL = "tempo_water_reminders"
     const val BEDTIME_CHANNEL = "tempo_bedtime_v2"
+    const val CALENDAR_CHANNEL = "tempo_calendar_v1"
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -35,6 +36,7 @@ object TempoNotifications {
             manager.createNotificationChannel(NotificationChannel(WATER_CHANNEL, "Lembretes de hidratação", NotificationManager.IMPORTANCE_DEFAULT).apply {
                 description = "Lembretes gentis para fazer uma pausa e beber água"
             })
+            manager.createNotificationChannel(NotificationChannel(CALENDAR_CHANNEL, "Calendário e compromissos", NotificationManager.IMPORTANCE_HIGH).apply { description = "Lembretes dos eventos que você adicionou ao calendário" })
             manager.createNotificationChannel(NotificationChannel(BEDTIME_CHANNEL, "Desacelerar e descansar", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Mensagens noturnas personalizadas pelo seu objetivo"
             })
@@ -48,12 +50,13 @@ object TempoNotifications {
         if (!canNotify(context)) return
         createChannels(context)
         val notification = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_tempo_notification)
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setPriority(if (channel == BEDTIME_CHANNEL) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
-            .setCategory(if (channel == BEDTIME_CHANNEL) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_EVENT)
+            .setPriority(if (channel == BEDTIME_CHANNEL || channel == CALENDAR_CHANNEL) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(if (channel == BEDTIME_CHANNEL || channel == CALENDAR_CHANNEL) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_EVENT)
+            .setColor(0xFFC3FF8B.toInt())
             .setAutoCancel(true)
             .build()
         NotificationManagerCompat.from(context).notify(id, notification)
@@ -88,6 +91,42 @@ object TempoNotifications {
             .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .build()
         manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, request)
+    }
+
+    fun scheduleCalendarEvent(context: Context, event: com.tempo.app.data.CalendarEventEntity) {
+        val manager = WorkManager.getInstance(context)
+        val tag = "tempo_calendar_event_${event.id}"
+        manager.cancelAllWorkByTag(tag)
+        if (!event.notify) return
+        val date = LocalDate.ofEpochDay(event.dateEpochDay)
+        val times = listOf(
+            Triple(date.minusDays(1), 8, "Amanhã"),
+            Triple(date.minusDays(1), 14, "Lembrete para amanhã"),
+            Triple(date.minusDays(1), 20, "Não esqueça: amanhã"),
+            Triple(date, 8, "É hoje")
+        )
+        times.forEachIndexed { index, item ->
+            val target = item.first.atTime(item.second, 0)
+            val delay = Duration.between(LocalDateTime.now(), target).toMillis()
+            if (delay > 0) {
+                val request = OneTimeWorkRequestBuilder<CalendarEventReminderWorker>()
+                    .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+                    .setInputData(workDataOf(
+                        CalendarEventReminderWorker.KEY_ID to event.id,
+                        CalendarEventReminderWorker.KEY_TITLE to event.title,
+                        CalendarEventReminderWorker.KEY_NOTES to event.notes,
+                        CalendarEventReminderWorker.KEY_STAGE to item.third,
+                        CalendarEventReminderWorker.KEY_INDEX to index
+                    ))
+                    .addTag(tag)
+                    .build()
+                manager.enqueue(request)
+            }
+        }
+    }
+
+    fun cancelCalendarEvent(context: Context, eventId: Long) {
+        WorkManager.getInstance(context).cancelAllWorkByTag("tempo_calendar_event_$eventId")
     }
 
     fun scheduleTasks(context: Context, activities: List<com.tempo.app.data.ActivityEntity>) {
@@ -239,5 +278,34 @@ class TaskReminderWorker(context: Context, params: WorkerParameters) : Coroutine
         const val KEY_CATEGORY = "activity_category"
         const val KEY_DAYS = "activity_days"
         const val KEY_START = "activity_start"
+    }
+}
+
+
+class CalendarEventReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        if (!TempoNotifications.canNotify(applicationContext)) return Result.success()
+        val id = inputData.getLong(KEY_ID, -1L)
+        val title = inputData.getString(KEY_TITLE) ?: "Compromisso"
+        val notes = inputData.getString(KEY_NOTES).orEmpty()
+        val stage = inputData.getString(KEY_STAGE) ?: "Lembrete"
+        val index = inputData.getInt(KEY_INDEX, 0)
+        val message = when (index) {
+            0 -> "Amanhã você tem: $title. Deixe o que precisa preparado hoje."
+            1 -> "Passando para lembrar: amanhã está marcado $title."
+            2 -> "Antes de encerrar o dia, não esqueça: amanhã você tem $title."
+            else -> "Chegou o dia de $title. Confira seus planos e organize seu tempo."
+        } + if (notes.isNotBlank()) " $notes" else ""
+        TempoNotifications.show(applicationContext, TempoNotifications.CALENDAR_CHANNEL,
+            (id.hashCode() * 10 + index).toInt(), "$stage · $title", message)
+        return Result.success()
+    }
+
+    companion object {
+        const val KEY_ID = "event_id"
+        const val KEY_TITLE = "event_title"
+        const val KEY_NOTES = "event_notes"
+        const val KEY_STAGE = "event_stage"
+        const val KEY_INDEX = "event_index"
     }
 }
