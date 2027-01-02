@@ -391,6 +391,27 @@ private fun TempoHome(dao: TempoDao) {
                         Text("Você pode usar horários diferentes em dias úteis e no fim de semana.", color = TempoVisual.muted, fontSize = 10.sp)
                     }
                     HorizontalDivider(color = TempoVisual.border)
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        Text("POP-UPS PERSONALIZADOS", color = TempoVisual.accent, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)) "Permissão ativada: avisos personalizados podem aparecer sobre outros aplicativos." else "Permissão necessária para mostrar os avisos personalizados por cima de outros aplicativos.",
+                            color = TempoVisual.muted, fontSize = 11.sp
+                        )
+                        OutlinedButton(onClick = {
+                            feedback.play(TempoSoundCue.CLICK, view)
+                            if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(context)) {
+                                context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+                            } else {
+                                overlayPermissionCheck++
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Rounded.Layers, null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(context)) "Permissão de sobreposição ativada" else "Ativar pop-ups sobre outros apps")
+                        }
+                        TextButton(onClick = { overlayPermissionCheck++ }) { Text("Atualizar status da permissão", color = TempoVisual.accent) }
+                    }
+                    HorizontalDivider(color = TempoVisual.border)
                     Text("BACKUP E RESTAURAÇÃO", color = TempoVisual.accent, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
                     Text("Crie um arquivo com suas atividades, sessões de foco, registros de água, check-ins e preferências. Salve em Documentos ou no Google Drive para não depender dos dados internos do app.", color = TempoVisual.muted, fontSize = 11.sp)
                     OutlinedButton(
