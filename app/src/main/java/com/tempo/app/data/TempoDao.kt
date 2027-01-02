@@ -14,6 +14,12 @@ interface TempoDao {
     @Insert
     suspend fun addCalendarEvent(event: CalendarEventEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun restoreCalendarEvents(items: List<CalendarEventEntity>)
+
+    @Query("DELETE FROM calendar_events")
+    suspend fun clearAllCalendarEvents()
+
     @Delete
     suspend fun deleteCalendarEvent(event: CalendarEventEntity)
 
