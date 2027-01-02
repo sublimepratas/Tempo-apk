@@ -383,6 +383,22 @@ private fun TempoHome(dao: TempoDao) {
                         })
                     }
                     if (bedtimeReminder) {
+                        Text("SELECIONE SEUS DIAS DE ROTINA", color = TempoVisual.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        val settingsDayNames = listOf("Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom")
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), modifier = Modifier.fillMaxWidth()) {
+                            settingsDayNames.forEachIndexed { index, day ->
+                                val dayNumber = index + 1
+                                val selected = dayNumber in routineDays
+                                Surface(onClick = {
+                                    routineDays = if (selected) routineDays - dayNumber else routineDays + dayNumber
+                                    prefs.edit().putString("bedtime_routine_days", routineDays.sorted().joinToString(",")).apply()
+                                    TempoNotifications.scheduleBedtime(context, true, weekdayBedtimeHour, weekendBedtimeHour, routineDays)
+                                }, shape = RoundedCornerShape(10.dp), color = if (selected) Color(0xFF34543A) else Color(0xFF25352A), modifier = Modifier.weight(1f)) {
+                                    Text(day, color = if (selected) TempoVisual.accent else TempoVisual.muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 9.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                                }
+                            }
+                        }
+                        Text("${routineDays.size} dias de rotina · ${7-routineDays.size} dias livres", color = TempoVisual.muted, fontSize = 10.sp)
                         Text("Dias de rotina: %02d:00".format(weekdayBedtimeHour), color = TempoVisual.text, fontSize = 12.sp)
                         Slider(value = weekdayBedtimeHour.toFloat(), onValueChange = { weekdayBedtimeHour = it.toInt().coerceIn(0, 23) }, onValueChangeFinished = {
                             prefs.edit().putInt("bedtime_weekday_hour", weekdayBedtimeHour).putInt("bedtime_hour", weekdayBedtimeHour).apply()
@@ -391,7 +407,7 @@ private fun TempoHome(dao: TempoDao) {
                         Text("Dias livres: %02d:00".format(weekendBedtimeHour), color = TempoVisual.text, fontSize = 12.sp)
                         Slider(value = weekendBedtimeHour.toFloat(), onValueChange = { weekendBedtimeHour = it.toInt().coerceIn(0, 23) }, onValueChangeFinished = {
                             prefs.edit().putInt("bedtime_weekend_hour", weekendBedtimeHour).apply()
-                            TempoNotifications.scheduleBedtime(context, true, weekdayBedtimeHour, weekendBedtimeHour)
+                            TempoNotifications.scheduleBedtime(context, true, weekdayBedtimeHour, weekendBedtimeHour, routineDays)
                         }, valueRange = 0f..23f, steps = 22)
                         Text("Os dias livres são todos os dias que você não selecionar acima.", color = TempoVisual.muted, fontSize = 10.sp)
                     }
