@@ -22,18 +22,18 @@ import java.util.Calendar
 import java.util.concurrent.TimeUnit
 
 object TempoNotifications {
-    const val TASK_CHANNEL = "tempo_tasks"
-    const val WATER_CHANNEL = "tempo_water_reminders"
+    const val TASK_CHANNEL = "tempo_tasks_v2"
+    const val WATER_CHANNEL = "tempo_water_reminders_v2"
     const val BEDTIME_CHANNEL = "tempo_bedtime_v2"
     const val CALENDAR_CHANNEL = "tempo_calendar_v1"
 
     fun createChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            manager.createNotificationChannel(NotificationChannel(TASK_CHANNEL, "Lembretes da rotina", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            manager.createNotificationChannel(NotificationChannel(TASK_CHANNEL, "Lembretes da rotina", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Avisos antes das atividades cadastradas"
             })
-            manager.createNotificationChannel(NotificationChannel(WATER_CHANNEL, "Lembretes de hidratação", NotificationManager.IMPORTANCE_DEFAULT).apply {
+            manager.createNotificationChannel(NotificationChannel(WATER_CHANNEL, "Lembretes de hidratação", NotificationManager.IMPORTANCE_HIGH).apply {
                 description = "Lembretes gentis para fazer uma pausa e beber água"
             })
             manager.createNotificationChannel(NotificationChannel(CALENDAR_CHANNEL, "Calendário e compromissos", NotificationManager.IMPORTANCE_HIGH).apply { description = "Lembretes dos eventos que você adicionou ao calendário" })
@@ -54,8 +54,8 @@ object TempoNotifications {
             .setContentTitle(title)
             .setContentText(message)
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
-            .setPriority(if (channel == BEDTIME_CHANNEL || channel == CALENDAR_CHANNEL) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
-            .setCategory(if (channel == BEDTIME_CHANNEL || channel == CALENDAR_CHANNEL) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_EVENT)
+            .setPriority(if (channel == BEDTIME_CHANNEL || channel == CALENDAR_CHANNEL || channel == TASK_CHANNEL || channel == WATER_CHANNEL) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+            .setCategory(if (channel == BEDTIME_CHANNEL || channel == CALENDAR_CHANNEL || channel == TASK_CHANNEL || channel == WATER_CHANNEL) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_EVENT)
             .setColor(0xFFC3FF8B.toInt())
             .setAutoCancel(true)
             .build()
