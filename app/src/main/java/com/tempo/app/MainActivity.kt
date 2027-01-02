@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
         val preferenceStore = getSharedPreferences("tempo_preferences", MODE_PRIVATE)
         TempoNotifications.scheduleBedtime(this, preferenceStore.getBoolean("bedtime_reminder", true), preferenceStore.getInt("bedtime_hour", 22))
         val dao = Room.databaseBuilder(applicationContext, TempoDatabase::class.java, "tempo_database")
-             .addMigrations(TempoDatabase.MIGRATION_1_2, TempoDatabase.MIGRATION_2_3, TempoDatabase.MIGRATION_3_4).build().tempoDao()
+             .addMigrations(TempoDatabase.MIGRATION_1_2, TempoDatabase.MIGRATION_2_3, TempoDatabase.MIGRATION_3_4, TempoDatabase.MIGRATION_4_5).build().tempoDao()
         setContent { TempoTheme { TempoHome(dao) } }
     }
 }
@@ -115,7 +115,7 @@ private fun TempoHome(dao: TempoDao) {
             }.getOrElse { "Não foi possível restaurar: ${it.message ?: "arquivo inválido"}" }
         }
     }
-    val tabs = listOf("Hoje", "Rotina", "Foco", "Água", "Progresso")
+    val tabs = listOf("Hoje", "Rotina", "Calendário", "Foco", "Água", "Progresso")
     val activities by dao.observeActivities().collectAsState(initial = emptyList())
     val todayKey = java.time.LocalDate.now().toString()
     val todayCheckIns by dao.observeDailyCheckIns(todayKey).collectAsState(initial = emptyList())
@@ -138,7 +138,8 @@ private fun TempoHome(dao: TempoDao) {
                         tabs.forEach { tab ->
                             val icon = when (tab) {
                                 "Hoje" -> Icons.Rounded.Home
-                                "Rotina" -> Icons.Rounded.CalendarMonth
+                                "Rotina" -> Icons.Rounded.Checklist
+                                "Calendário" -> Icons.Rounded.CalendarMonth
                                 "Foco" -> Icons.Rounded.PlayCircle
                                 "Água" -> Icons.Rounded.WaterDrop
                                 else -> Icons.Rounded.Insights
@@ -201,6 +202,7 @@ private fun TempoHome(dao: TempoDao) {
                             onCreateTargetBounds = { targetBounds["create_habit"] = it },
                             onTutorialCreateDismissed = { if (onboardingStep == "habit_form") onboardingStep = "create_habit" }
                         )
+                        "Calendário" -> TempoCalendarScreen(dao)
                         "Foco" -> ExecutionScreen(dao)
                         "Água" -> WaterScreen(
                             dao = dao,
