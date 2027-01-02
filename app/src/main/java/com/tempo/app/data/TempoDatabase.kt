@@ -11,9 +11,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         FocusSegmentEntity::class,
         WaterEntryEntity::class,
         ActiveRunEntity::class,
-        DailyCheckInEntity::class
+        DailyCheckInEntity::class,
+        CalendarEventEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = true
 )
 abstract class TempoDatabase : RoomDatabase() {
@@ -55,6 +56,24 @@ abstract class TempoDatabase : RoomDatabase() {
                         dateKey TEXT NOT NULL,
                         completed INTEGER NOT NULL,
                         completedAtEpochMillis INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS calendar_events (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        title TEXT NOT NULL,
+                        notes TEXT NOT NULL,
+                        dateEpochDay INTEGER NOT NULL,
+                        timeMinutes INTEGER NOT NULL,
+                        notify INTEGER NOT NULL,
+                        createdAtEpochMillis INTEGER NOT NULL
                     )
                     """.trimIndent()
                 )
