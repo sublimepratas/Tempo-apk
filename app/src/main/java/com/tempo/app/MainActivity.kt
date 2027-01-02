@@ -378,22 +378,17 @@ private fun TempoHome(dao: TempoDao) {
                         })
                     }
                     if (bedtimeReminder) {
-                        Text("Horário: %02d:00".format(bedtimeHour), color = TempoVisual.text, fontSize = 12.sp)
-                        Slider(
-                            value = bedtimeHour.toFloat(),
-                            onValueChange = { bedtimeHour = it.toInt().coerceIn(18, 23) },
-                            onValueChangeFinished = {
-                                prefs.edit().putInt("bedtime_hour", bedtimeHour).apply()
-                                TempoNotifications.scheduleBedtime(context, true, bedtimeHour)
-                                feedback.play(TempoSoundCue.CLICK, view)
-                            },
-                            valueRange = 18f..23f,
-                            steps = 4
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text("18:00", color = TempoVisual.muted, fontSize = 10.sp)
-                            Text("23:00", color = TempoVisual.muted, fontSize = 10.sp)
-                        }
+                        Text("Dias úteis: %02d:00".format(weekdayBedtimeHour), color = TempoVisual.text, fontSize = 12.sp)
+                        Slider(value = weekdayBedtimeHour.toFloat(), onValueChange = { weekdayBedtimeHour = it.toInt().coerceIn(0, 23) }, onValueChangeFinished = {
+                            prefs.edit().putInt("bedtime_weekday_hour", weekdayBedtimeHour).putInt("bedtime_hour", weekdayBedtimeHour).apply()
+                            TempoNotifications.scheduleBedtime(context, true, weekdayBedtimeHour, weekendBedtimeHour)
+                        }, valueRange = 0f..23f, steps = 22)
+                        Text("Fim de semana: %02d:00".format(weekendBedtimeHour), color = TempoVisual.text, fontSize = 12.sp)
+                        Slider(value = weekendBedtimeHour.toFloat(), onValueChange = { weekendBedtimeHour = it.toInt().coerceIn(0, 23) }, onValueChangeFinished = {
+                            prefs.edit().putInt("bedtime_weekend_hour", weekendBedtimeHour).apply()
+                            TempoNotifications.scheduleBedtime(context, true, weekdayBedtimeHour, weekendBedtimeHour)
+                        }, valueRange = 0f..23f, steps = 22)
+                        Text("Você pode usar horários diferentes em dias úteis e no fim de semana.", color = TempoVisual.muted, fontSize = 10.sp)
                     }
                     HorizontalDivider(color = TempoVisual.border)
                     Text("BACKUP E RESTAURAÇÃO", color = TempoVisual.accent, fontSize = 10.sp, letterSpacing = 1.sp, fontWeight = FontWeight.Bold)
