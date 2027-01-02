@@ -38,6 +38,13 @@ object TempoLocalBackup {
                 put(JSONObject().put("id", w.id).put("amount", w.amountMl).put("timestamp", w.timestampEpochMillis))
             }
         })
+        root.put("calendarEvents", JSONArray().apply {
+            dao.getAllCalendarEvents().forEach { e ->
+                put(JSONObject().put("id", e.id).put("title", e.title).put("notes", e.notes)
+                    .put("date", e.dateEpochDay).put("time", e.timeMinutes).put("notify", e.notify)
+                    .put("created", e.createdAtEpochMillis))
+            }
+        })
         root.put("checkIns", JSONArray().apply {
             dao.getAllDailyCheckIns().forEach { d ->
                 put(JSONObject().put("id", d.id).put("activityId", d.activityId)
@@ -76,6 +83,11 @@ object TempoLocalBackup {
         val waters = json.getJSONArray("waterEntries").toObjects { o ->
             WaterEntryEntity(o.getLong("id"), o.getInt("amount"), o.getLong("timestamp"))
         }
+        val calendarEvents = json.optJSONArray("calendarEvents")?.toObjects { o ->
+            CalendarEventEntity(o.getLong("id"), o.getString("title"), o.optString("notes"),
+                o.getLong("date"), o.getInt("time"), o.optBoolean("notify", true),
+                o.optLong("created", System.currentTimeMillis()))
+        } ?: emptyList()
         val checkIns = json.getJSONArray("checkIns").toObjects { o ->
             DailyCheckInEntity(o.getString("id"), o.getLong("activityId"), o.getString("date"),
                 o.optBoolean("completed", true), o.optLong("completedAt", System.currentTimeMillis()))
@@ -83,6 +95,7 @@ object TempoLocalBackup {
 
         require(activities.map { it.id }.distinct().size == activities.size) { "Backup contém atividades duplicadas." }
         dao.clearActiveRun()
+        dao.clearAllCalendarEvents()
         dao.clearAllDailyCheckIns()
         dao.clearAllWaterEntries()
         dao.clearAllFocusSegments()
@@ -91,6 +104,8 @@ object TempoLocalBackup {
         if (segments.isNotEmpty()) dao.saveSegments(segments)
         if (waters.isNotEmpty()) dao.restoreWaterEntries(waters)
         if (checkIns.isNotEmpty()) dao.restoreDailyCheckIns(checkIns)
+        if (calendarEvents.isNotEmpty()) dao.restoreCalendarEvents(calendarEvents)
+        calendarEvents.forEach { TempoNotifications.scheduleCalendarEvent(context, it) }
         if (json.has("activeRun")) {
             val o = json.getJSONObject("activeRun")
             if (activities.any { it.id == o.getLong("activityId") }) {
