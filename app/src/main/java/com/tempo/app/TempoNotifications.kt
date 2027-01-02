@@ -177,7 +177,7 @@ class WaterReminderWorker(context: Context, params: WorkerParameters) : Coroutin
         val start = today.atStartOfDay(zone).toInstant().toEpochMilli()
         val end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val database = androidx.room.Room.databaseBuilder(applicationContext, TempoDatabase::class.java, "tempo_database")
-            .addMigrations(TempoDatabase.MIGRATION_1_2, TempoDatabase.MIGRATION_2_3)
+            .addMigrations(TempoDatabase.MIGRATION_1_2, TempoDatabase.MIGRATION_2_3, TempoDatabase.MIGRATION_3_4, TempoDatabase.MIGRATION_4_5)
             .build()
         try {
             val consumed = database.tempoDao().getWaterTotal(start, end)
