@@ -82,7 +82,7 @@ object TempoNotifications {
         if (!enabled) return
         val now = LocalDateTime.now()
         var targetDate = now.toLocalDate()
-        fun hourFor(date: LocalDate): Int = if (date.dayOfWeek.value in 1..5) weekdayHour.coerceIn(0, 23) else weekendHour.coerceIn(0, 23)
+        fun hourFor(date: LocalDate): Int = if (date.dayOfWeek.value in 5..6) weekendHour.coerceIn(0, 23) else weekdayHour.coerceIn(0, 23)
         var target = targetDate.atTime(hourFor(targetDate), 0)
         if (!target.isAfter(now)) {
             targetDate = targetDate.plusDays(1)
@@ -217,7 +217,7 @@ class BedtimeReminderWorker(context: Context, params: WorkerParameters) : Corout
         val preferences = applicationContext.getSharedPreferences("tempo_preferences", Context.MODE_PRIVATE)
         val enabled = preferences.getBoolean("bedtime_reminder", true)
         val today = LocalDate.now()
-        val hour = if (today.dayOfWeek.value in 1..5) preferences.getInt("bedtime_weekday_hour", preferences.getInt("bedtime_hour", 22)).coerceIn(0, 23) else preferences.getInt("bedtime_weekend_hour", 23).coerceIn(0, 23)
+        val hour = if (today.dayOfWeek.value in 5..6) preferences.getInt("bedtime_weekend_hour", 23).coerceIn(0, 23) else preferences.getInt("bedtime_weekday_hour", preferences.getInt("bedtime_hour", 22)).coerceIn(0, 23)
         if (enabled) {
             val defaultGoal = "Ter mais saúde e disposição"
             val goal = preferences.getString("user_goal", defaultGoal) ?: defaultGoal
