@@ -81,7 +81,8 @@ private fun TempoHome(dao: TempoDao) {
     val prefs = remember { context.getSharedPreferences("tempo_preferences", android.content.Context.MODE_PRIVATE) }
     var sounds by remember { mutableStateOf(prefs.getBoolean("sounds", true)) }
     var bedtimeReminder by remember { mutableStateOf(prefs.getBoolean("bedtime_reminder", true)) }
-    var bedtimeHour by remember { mutableIntStateOf(prefs.getInt("bedtime_hour", 22).coerceIn(18, 23)) }
+    var weekdayBedtimeHour by remember { mutableIntStateOf(prefs.getInt("bedtime_weekday_hour", prefs.getInt("bedtime_hour", 22)).coerceIn(0, 23)) }
+    var weekendBedtimeHour by remember { mutableIntStateOf(prefs.getInt("bedtime_weekend_hour", prefs.getInt("bedtime_hour", 23)).coerceIn(0, 23)) }
     var overlayPermissionCheck by remember { mutableIntStateOf(0) }
     var userGoal by remember { mutableStateOf(prefs.getString("user_goal", tempoGoalOptions.first()) ?: tempoGoalOptions.first()) }
     var selectedGoal by remember { mutableStateOf(userGoal) }
@@ -108,8 +109,9 @@ private fun TempoHome(dao: TempoDao) {
                 val restoredPrefs = context.getSharedPreferences("tempo_preferences", android.content.Context.MODE_PRIVATE)
                 sounds = restoredPrefs.getBoolean("sounds", true)
                 bedtimeReminder = restoredPrefs.getBoolean("bedtime_reminder", true)
-                bedtimeHour = restoredPrefs.getInt("bedtime_hour", 22).coerceIn(18, 23)
-                TempoNotifications.scheduleBedtime(context, bedtimeReminder, bedtimeHour)
+                weekdayBedtimeHour = restoredPrefs.getInt("bedtime_weekday_hour", restoredPrefs.getInt("bedtime_hour", 22)).coerceIn(0, 23)
+                weekendBedtimeHour = restoredPrefs.getInt("bedtime_weekend_hour", restoredPrefs.getInt("bedtime_hour", 23)).coerceIn(0, 23)
+                TempoNotifications.scheduleBedtime(context, bedtimeReminder, weekdayBedtimeHour, weekendBedtimeHour)
                 TempoNotifications.scheduleWater(context, waterPrefs.getBoolean("reminders", true))
                 "Backup restaurado. Suas atividades, sessões, água, check-ins e configurações foram recuperados."
             }.getOrElse { "Não foi possível restaurar: ${it.message ?: "arquivo inválido"}" }
@@ -208,7 +210,7 @@ private fun TempoHome(dao: TempoDao) {
                             dao = dao,
                             startOnboardingSetup = onboardingStep == "water_setup",
                             onOnboardingSetupComplete = {
-                                onboardingStep = "finish"
+                                onboardingStep = "sleep_setup"
                             },
                             onOnboardingSetupDismiss = { if (onboardingStep == "water_setup") onboardingStep = "water_tab" }
                         )
@@ -241,26 +243,26 @@ private fun TempoHome(dao: TempoDao) {
                 }
             )
             "intro" -> TempoTutorialOverlay(
-                stepNumber = 1, totalSteps = 8,
+                stepNumber = 1, totalSteps = 10,
                 title = "Seu tempo começa aqui.",
-                description = "Na aba Hoje você encontra o resumo do dia e atalhos para começar. Em Rotina organiza hábitos e horários; em Foco acompanha suas sessões; em Água registra a hidratação; e em Progresso vê o que já foi registrado. Vamos configurar cada parte com calma. As áreas fora do destaque ficam escuras para mostrar exatamente onde olhar.",
+                description = "Na aba Hoje você acompanha o dia, vê o que vem a seguir e encontra atalhos. Rotina guarda atividades recorrentes; Calendário é para compromissos pontuais; Foco organiza sessões; Água acompanha hidratação; e Progresso mostra sua evolução.",
                 targetBounds = null, primaryLabel = "Começar",
                 onPrimary = { onboardingStep = "routine_tab" },
                 onSkip = { finishTutorial() }
             )
             "routine_tab" -> TempoTutorialOverlay(
-                stepNumber = 2, totalSteps = 8,
+                stepNumber = 2, totalSteps = 10,
                 title = "Sua rotina.",
-                description = "Aqui você cadastra hábitos e atividades, escolhe os dias da semana e define horários. O Tempo usa esses dados para organizar seus lembretes.",
+                description = "Cadastre atividades recorrentes, escolha os dias, horários e duração. Marque horários fixos quando não puderem ser deslocados. O Tempo usa isso para avaliar conflitos e ajudar a reorganizar o dia.",
                 targetBounds = targetBounds["tab_Rotina"], primaryLabel = "Ir para Rotina",
                 onPrimary = { selectedTab = "Rotina"; onboardingStep = "create_habit" },
                 onSkip = { finishTutorial() },
                 onTargetClick = { selectedTab = "Rotina"; onboardingStep = "create_habit" }
             )
             "create_habit" -> TempoTutorialOverlay(
-                stepNumber = 3, totalSteps = 8,
+                stepNumber = 3, totalSteps = 10,
                 title = "Crie seu primeiro hábito.",
-                description = "O botão destacado abre o formulário. Dê um nome, escolha uma categoria, marque os dias e defina o horário. Também é possível dividir uma atividade em blocos de foco e pausas.",
+                description = "Crie uma atividade de exemplo: dê nome, categoria, dias e horários. Ative sessões de foco para dividir o trabalho em concentração e pausas. Atividades fixas não devem ser movidas ao reorganizar o dia.",
                 targetBounds = targetBounds["create_habit"], primaryLabel = "Abrir criação",
                 secondaryLabel = "Pular esta etapa",
                 onPrimary = {
@@ -274,18 +276,18 @@ private fun TempoHome(dao: TempoDao) {
                 onTargetClick = { selectedTab = "Rotina"; createActivitySignal += 1 }
             )
             "focus_tab" -> TempoTutorialOverlay(
-                stepNumber = 4, totalSteps = 8,
+                stepNumber = 4, totalSteps = 10,
                 title = "Hora de entrar em foco.",
-                description = "As sessões de foco dividem uma atividade em blocos de concentração e pausas. Para usá-las, ative “Usar sessões de foco” ao criar uma atividade na aba Rotina e configure quantas sessões deseja. Se você ainda não criou nenhuma, tudo bem: verá a mensagem “Suas sessões vão aparecer aqui”. Esta área continuará disponível até você configurar a primeira sessão.",
+                description = "O Foco acompanha blocos de concentração e pausas. Use-o quando uma atividade exigir atenção contínua; o cronômetro não é obrigatório para tarefas comuns. Você pode pausar e retomar sessões.",
                 targetBounds = targetBounds["tab_Foco"], primaryLabel = "Próximo",
                 onPrimary = { selectedTab = "Água"; onboardingStep = "water_tab" },
                 onSkip = { finishTutorial() },
                 onTargetClick = { selectedTab = "Foco" }
             )
             "water_tab" -> TempoTutorialOverlay(
-                stepNumber = 5, totalSteps = 8,
+                stepNumber = 5, totalSteps = 10,
                 title = "Hidratação também faz parte da rotina.",
-                description = "Na aba Água você registra cada copo, acompanha o total do dia e escolhe lembretes. Agora vamos definir sua meta e o motivo que vai orientar as mensagens.",
+                description = "Registre o que bebeu, acompanhe a meta e personalize lembretes. A meta e os avisos podem ser ajustados depois; eles não precisam atrapalhar seus horários de descanso.",
                 targetBounds = targetBounds["tab_Água"], primaryLabel = "Configurar água",
                 onPrimary = { selectedTab = "Água"; onboardingStep = "water_setup" },
                 onSkip = { finishTutorial() },
@@ -293,15 +295,19 @@ private fun TempoHome(dao: TempoDao) {
             )
             "sleep_setup" -> TempoSleepSetupDialog(
                 enabled = bedtimeReminder,
-                hour = bedtimeHour,
+                weekdayHour = weekdayBedtimeHour,
+                weekendHour = weekendBedtimeHour,
                 onEnabledChange = { bedtimeReminder = it },
-                onHourChange = { bedtimeHour = it },
+                onWeekdayHourChange = { weekdayBedtimeHour = it },
+                onWeekendHourChange = { weekendBedtimeHour = it },
                 onContinue = {
                     prefs.edit()
                         .putBoolean("bedtime_reminder", bedtimeReminder)
-                        .putInt("bedtime_hour", bedtimeHour)
+                        .putInt("bedtime_weekday_hour", weekdayBedtimeHour)
+                        .putInt("bedtime_weekend_hour", weekendBedtimeHour)
+                        .putInt("bedtime_hour", weekdayBedtimeHour)
                         .apply()
-                    TempoNotifications.scheduleBedtime(context, bedtimeReminder, bedtimeHour)
+                    TempoNotifications.scheduleBedtime(context, bedtimeReminder, weekdayBedtimeHour, weekendBedtimeHour)
                     onboardingStep = "overlay_permission"
                 },
                 onSkip = { onboardingStep = "overlay_permission" }
@@ -329,9 +335,9 @@ private fun TempoHome(dao: TempoDao) {
                 )
             }
             "finish" -> TempoTutorialOverlay(
-                stepNumber = 9, totalSteps = 9,
+                stepNumber = 10, totalSteps = 10,
                 title = "Tudo pronto para começar.",
-                description = "Seu objetivo — $userGoal — será usado para adaptar mensagens de incentivo e o lembrete noturno. Você pode alterar o horário de dormir nas configurações. O Tempo acompanha seu ritmo, sem exigir perfeição.",
+                description = "Seu objetivo — $userGoal — personaliza mensagens. Você configurou horários diferentes de descanso para dias úteis e fins de semana. Na Rotina, Calendário e Foco você pode ajustar seus planos; se algo sair do previsto, reorganize sem tentar compensar tudo de uma vez.",
                 targetBounds = null, primaryLabel = "Concluir",
                 onPrimary = { finishTutorial() },
                 onSkip = { finishTutorial() }
@@ -424,9 +430,11 @@ private fun TempoHome(dao: TempoDao) {
 @Composable
 private fun TempoSleepSetupDialog(
     enabled: Boolean,
-    hour: Int,
+    weekdayHour: Int,
+    weekendHour: Int,
     onEnabledChange: (Boolean) -> Unit,
-    onHourChange: (Int) -> Unit,
+    onWeekdayHourChange: (Int) -> Unit,
+    onWeekendHourChange: (Int) -> Unit,
     onContinue: () -> Unit,
     onSkip: () -> Unit
 ) {
@@ -435,41 +443,33 @@ private fun TempoSleepSetupDialog(
         onDismissRequest = {},
         containerColor = Color(0xFF17271D),
         shape = RoundedCornerShape(26.dp),
-        title = { Text("Vamos configurar seu descanso 🌙", color = TempoVisual.text, fontWeight = FontWeight.Bold) },
+        title = { Text("Seu descanso também tem rotina 🌙", color = TempoVisual.text, fontWeight = FontWeight.Bold) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("Escolha um horário para o Tempo lembrar você de desacelerar. A mensagem será adaptada ao seu objetivo.", color = TempoVisual.muted, fontSize = 13.sp)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Seus horários podem mudar durante a semana. Configure separadamente os dias úteis e o fim de semana. O Tempo usará esses horários para calcular o próximo lembrete.", color = TempoVisual.muted, fontSize = 13.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Lembrete de boa noite", color = TempoVisual.text)
-                        Text("Notificação diária no horário escolhido.", color = TempoVisual.muted, fontSize = 11.sp)
+                        Text("Lembrete para desacelerar", color = TempoVisual.text)
+                        Text("Aviso personalizado antes do descanso.", color = TempoVisual.muted, fontSize = 11.sp)
                     }
                     Switch(checked = enabled, onCheckedChange = onEnabledChange)
                 }
                 if (enabled) {
-                    Text("Horário: %02d:00".format(hour), color = TempoVisual.text, fontWeight = FontWeight.SemiBold)
-                    Slider(
-                        value = hour.toFloat(),
-                        onValueChange = { onHourChange(it.toInt().coerceIn(18, 23)) },
-                        valueRange = 18f..23f,
-                        steps = 4
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("18:00", color = TempoVisual.muted, fontSize = 10.sp)
-                        Text("23:00", color = TempoVisual.muted, fontSize = 10.sp)
-                    }
+                    Text("DOMINGO A QUINTA · DIAS ÚTEIS", color = TempoVisual.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Hora de começar a desacelerar: %02d:00".format(weekdayHour), color = TempoVisual.text, fontSize = 12.sp)
+                    Slider(value = weekdayHour.toFloat(), onValueChange = { onWeekdayHourChange(it.toInt().coerceIn(0, 23)) }, valueRange = 0f..23f, steps = 22)
+                    Text("SEXTA E SÁBADO · FIM DE SEMANA", color = TempoVisual.accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("Hora de começar a desacelerar: %02d:00".format(weekendHour), color = TempoVisual.text, fontSize = 12.sp)
+                    Slider(value = weekendHour.toFloat(), onValueChange = { onWeekendHourChange(it.toInt().coerceIn(0, 23)) }, valueRange = 0f..23f, steps = 22)
+                    Text("Esses horários são independentes: você pode dormir mais tarde na sexta e no sábado, por exemplo.", color = TempoVisual.muted, fontSize = 11.sp)
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { feedback.play(TempoSoundCue.SUCCESS, feedbackView); onContinue() }) {
-                Text("Continuar")
-            }
+            Button(onClick = { feedback.play(TempoSoundCue.SUCCESS, feedbackView); onContinue() }) { Text("Salvar e continuar") }
         },
         dismissButton = {
-            TextButton(onClick = { feedback.play(TempoSoundCue.BACK, feedbackView); onSkip() }) {
-                Text("Configurar depois", color = TempoVisual.muted)
-            }
+            TextButton(onClick = { feedback.play(TempoSoundCue.BACK, feedbackView); onSkip() }) { Text("Configurar depois", color = TempoVisual.muted) }
         }
     )
 }
