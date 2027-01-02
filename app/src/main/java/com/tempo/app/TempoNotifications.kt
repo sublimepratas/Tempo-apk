@@ -75,22 +75,31 @@ object TempoNotifications {
         manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
-    fun scheduleBedtime(context: Context, enabled: Boolean, hour: Int = 22) {
+    fun scheduleBedtime(context: Context, enabled: Boolean, weekdayHour: Int = 22, weekendHour: Int = 23) {
         val manager = WorkManager.getInstance(context)
         val name = "tempo_bedtime_reminder"
-        if (!enabled) {
-            manager.cancelUniqueWork(name)
-            return
-        }
-        val safeHour = hour.coerceIn(18, 23)
+        manager.cancelUniqueWork(name)
+        if (!enabled) return
         val now = LocalDateTime.now()
-        var next = now.toLocalDate().atTime(safeHour, 0)
-        if (!next.isAfter(now)) next = next.plusDays(1)
-        val delay = Duration.between(now, next).toMillis().coerceAtLeast(1_000)
-        val request = PeriodicWorkRequestBuilder<BedtimeReminderWorker>(24, TimeUnit.HOURS)
-            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+        var targetDate = now.toLocalDate()
+        fun hourFor(date: LocalDate): Int = if (date.dayOfWeek.value in 1..5) weekdayHour.coerceIn(0, 23) else weekendHour.coerceIn(0, 23)
+        var target = targetDate.atTime(hourFor(targetDate), 0)
+        if (!target.isAfter(now)) {
+            targetDate = targetDate.plusDays(1)
+            target = targetDate.atTime(hourFor(targetDate), 0)
+        }
+        val request = OneTimeWorkRequestBuilder<BedtimeReminderWorker>()
+            .setInitialDelay(Duration.between(now, target).toMillis().coerceAtLeast(1_000), TimeUnit.MILLISECONDS)
             .build()
-        manager.enqueueUniquePeriodicWork(name, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, request)
+        manager.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    suspend fun showCustomReminder(context: Context, title: String, message: String, notificationId: Int, channel: String) {
+        if (TempoOverlayWindow.hasPermission(context)) {
+            val shown = runCatching { TempoOverlayWindow.showBedtime(context, title, message) }.isSuccess
+            if (shown) return
+        }
+        if (canNotify(context)) show(context, channel, notificationId, title, message)
     }
 
     fun scheduleCalendarEvent(context: Context, event: com.tempo.app.data.CalendarEventEntity) {
@@ -207,7 +216,8 @@ class BedtimeReminderWorker(context: Context, params: WorkerParameters) : Corout
     override suspend fun doWork(): Result {
         val preferences = applicationContext.getSharedPreferences("tempo_preferences", Context.MODE_PRIVATE)
         val enabled = preferences.getBoolean("bedtime_reminder", true)
-        val hour = preferences.getInt("bedtime_hour", 22).coerceIn(18, 23)
+        val today = LocalDate.now()
+        val hour = if (today.dayOfWeek.value in 1..5) preferences.getInt("bedtime_weekday_hour", preferences.getInt("bedtime_hour", 22)).coerceIn(0, 23) else preferences.getInt("bedtime_weekend_hour", 23).coerceIn(0, 23)
         if (enabled) {
             val defaultGoal = "Ter mais saúde e disposição"
             val goal = preferences.getString("user_goal", defaultGoal) ?: defaultGoal
@@ -225,17 +235,9 @@ class BedtimeReminderWorker(context: Context, params: WorkerParameters) : Corout
                     "Você não precisa resolver tudo hoje. Desacelere, cuide de si e reserve espaço para descansar."
             }
 
-            if (TempoOverlayWindow.hasPermission(applicationContext)) {
-                val shown = runCatching {
-                    TempoOverlayWindow.showBedtime(applicationContext, "$title 🌙", message)
-                }.isSuccess
-                if (!shown && TempoNotifications.canNotify(applicationContext)) {
-                    TempoNotifications.show(applicationContext, TempoNotifications.BEDTIME_CHANNEL, 7201, "$title 🌙", message)
-                }
-            } else if (TempoNotifications.canNotify(applicationContext)) {
-                TempoNotifications.show(applicationContext, TempoNotifications.BEDTIME_CHANNEL, 7201, "$title 🌙", message)
-            }
+            TempoNotifications.showCustomReminder(applicationContext, "$title 🌙", message, 7201, TempoNotifications.BEDTIME_CHANNEL)
         }
+        TempoNotifications.scheduleBedtime(applicationContext, enabled, preferences.getInt("bedtime_weekday_hour", preferences.getInt("bedtime_hour", 22)), preferences.getInt("bedtime_weekend_hour", 23))
         return Result.success()
     }
 }
