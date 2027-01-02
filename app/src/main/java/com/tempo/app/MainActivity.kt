@@ -65,7 +65,7 @@ class MainActivity : ComponentActivity() {
         val waterPrefs = getSharedPreferences("tempo_water", MODE_PRIVATE)
         TempoNotifications.scheduleWater(this, waterPrefs.getBoolean("reminders", true))
         val preferenceStore = getSharedPreferences("tempo_preferences", MODE_PRIVATE)
-        TempoNotifications.scheduleBedtime(this, preferenceStore.getBoolean("bedtime_reminder", true), preferenceStore.getInt("bedtime_hour", 22))
+        TempoNotifications.scheduleBedtime(this, preferenceStore.getBoolean("bedtime_reminder", true), preferenceStore.getInt("bedtime_weekday_hour", preferenceStore.getInt("bedtime_hour", 22)), preferenceStore.getInt("bedtime_weekend_hour", 23))
         val dao = Room.databaseBuilder(applicationContext, TempoDatabase::class.java, "tempo_database")
              .addMigrations(TempoDatabase.MIGRATION_1_2, TempoDatabase.MIGRATION_2_3, TempoDatabase.MIGRATION_3_4, TempoDatabase.MIGRATION_4_5).build().tempoDao()
         setContent { TempoTheme { TempoHome(dao) } }
@@ -373,7 +373,7 @@ private fun TempoHome(dao: TempoDao) {
                         Switch(checked = bedtimeReminder, onCheckedChange = {
                             bedtimeReminder = it
                             prefs.edit().putBoolean("bedtime_reminder", it).apply()
-                            TempoNotifications.scheduleBedtime(context, it, bedtimeHour)
+                            TempoNotifications.scheduleBedtime(context, it, weekdayBedtimeHour, weekendBedtimeHour)
                             feedback.play(TempoSoundCue.CLICK, view)
                         })
                     }
