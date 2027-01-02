@@ -263,12 +263,12 @@ class TaskReminderWorker(context: Context, params: WorkerParameters) : Coroutine
                 "Organizar meu trabalho e minhas tarefas" -> "Siga no seu ritmo e priorize o próximo passo."
                 else -> "Faça o que for possível hoje e reserve espaço para descansar."
             }
-            TempoNotifications.show(
+            TempoNotifications.showCustomReminder(
                 applicationContext,
-                TempoNotifications.TASK_CHANNEL,
-                (id % Int.MAX_VALUE).toInt(),
                 "Está na hora: $title",
-                "Sua atividade de $category começa às $time. $nudge"
+                "Sua atividade de $category começa às $time. $nudge",
+                (id % Int.MAX_VALUE).toInt(),
+                TempoNotifications.TASK_CHANNEL
             )
         }
         return Result.success()
@@ -298,8 +298,13 @@ class CalendarEventReminderWorker(context: Context, params: WorkerParameters) : 
             2 -> "Antes de encerrar o dia, não esqueça: amanhã você tem $title."
             else -> "Chegou o dia de $title. Confira seus planos e organize seu tempo."
         } + if (notes.isNotBlank()) " $notes" else ""
-        TempoNotifications.show(applicationContext, TempoNotifications.CALENDAR_CHANNEL,
-            (id.hashCode() * 10 + index).toInt(), "$stage · $title", message)
+        TempoNotifications.showCustomReminder(
+            applicationContext,
+            "$stage · $title",
+            message,
+            (id.hashCode() * 10 + index).toInt(),
+            TempoNotifications.CALENDAR_CHANNEL
+        )
         return Result.success()
     }
 
